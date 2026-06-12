@@ -7,7 +7,8 @@ import StatCard from '@/components/dashboard/StatCard';
 import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
 import { CONSULTATION_TYPES } from '@/lib/constants';
 import { Loader2 } from 'lucide-react';
-import { formatCurrency, getAstrologerColor } from '@/lib/utils';
+import { apiCache } from '@/lib/cache';
+import { getAstrologerColor, formatCurrency } from '@/lib/utils';
 
 export default function AnalyticsPage() {
   const [isMounted, setIsMounted] = useState(false);
@@ -16,12 +17,20 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     setIsMounted(true);
+    
+    const cached = apiCache.get('stats');
+    if (cached) {
+      setStats(cached);
+      setLoading(false);
+    }
+
     async function loadStats() {
       try {
         const res = await fetch('/api/stats');
         if (!res.ok) throw new Error('Failed to fetch analytics stats');
         const data = await res.json();
         setStats(data);
+        apiCache.set('stats', data);
       } catch (err) {
         console.error('Failed to load stats:', err);
       } finally {

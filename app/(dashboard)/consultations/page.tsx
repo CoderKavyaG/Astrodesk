@@ -7,6 +7,7 @@ import { Check, Minus, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Badge from '@/components/ui/Badge';
 import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
+import { apiCache } from '@/lib/cache';
 import { Consultation, Astrologer } from '@/types';
 import { CONSULTATION_TYPES } from '@/lib/constants';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
@@ -25,6 +26,14 @@ export default function ConsultationsLog() {
   const [endDate, setEndDate] = useState<string>('');
 
   useEffect(() => {
+    const cachedCons = apiCache.get('consultations');
+    const cachedAstros = apiCache.get('astrologers');
+    if (cachedCons && cachedAstros) {
+      setConsultations(cachedCons);
+      setAstrologers(cachedAstros);
+      setLoading(false);
+    }
+
     async function loadData() {
       try {
         const [consRes, astrosRes] = await Promise.all([
@@ -36,6 +45,8 @@ export default function ConsultationsLog() {
         const astrosData = await astrosRes.json();
         setConsultations(consData);
         setAstrologers(astrosData);
+        apiCache.set('consultations', consData);
+        apiCache.set('astrologers', astrosData);
       } catch (err) {
         console.error('Failed to load consultations log data:', err);
       } finally {

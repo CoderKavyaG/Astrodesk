@@ -9,6 +9,7 @@ import ActionCenter from '@/components/dashboard/ActionCenter';
 import { Consultation } from '@/types';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { apiCache } from '@/lib/cache';
 
 export default function DashboardOverview() {
   const router = useRouter();
@@ -16,7 +17,17 @@ export default function DashboardOverview() {
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loading, setLoading] = useState(true);
 
-  async function loadDashboardData() {
+  async function loadDashboardData(useCache = true) {
+    if (useCache) {
+      const cachedStats = apiCache.get('stats');
+      const cachedCons = apiCache.get('consultations');
+      if (cachedStats && cachedCons) {
+        setStats(cachedStats);
+        setConsultations(cachedCons);
+        setLoading(false);
+      }
+    }
+
     try {
       const [statsRes, consultationsRes] = await Promise.all([
         fetch('/api/stats').then((res) => res.json()),
@@ -24,6 +35,8 @@ export default function DashboardOverview() {
       ]);
       setStats(statsRes);
       setConsultations(consultationsRes);
+      apiCache.set('stats', statsRes);
+      apiCache.set('consultations', consultationsRes);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
@@ -32,7 +45,7 @@ export default function DashboardOverview() {
   }
 
   useEffect(() => {
-    loadDashboardData();
+    loadDashboardData(true);
   }, []);
 
   const handleNewConsultation = () => {
@@ -120,7 +133,7 @@ export default function DashboardOverview() {
       </div>
 
       {/* Row 3 - Action Required (Action Center) */}
-      <ActionCenter actionItems={stats?.actionItems || null} loading={loading} onRefresh={loadDashboardData} />
+      <ActionCenter actionItems={stats?.actionItems || null} loading={loading} onRefresh={() => loadDashboardData(false)} />
     </div>
   );
 }

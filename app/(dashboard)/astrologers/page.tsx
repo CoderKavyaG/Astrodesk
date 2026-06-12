@@ -7,6 +7,8 @@ import { Loader2, Plus, Sparkles, UserPlus } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import Badge from '@/components/ui/Badge';
 
+import { apiCache } from '@/lib/cache';
+
 export default function AstrologersPage() {
   const [astrologers, setAstrologers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,6 +29,7 @@ export default function AstrologersPage() {
       if (!res.ok) throw new Error('Failed to fetch astrologers');
       const data = await res.json();
       setAstrologers(data);
+      apiCache.set('astrologers', data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -35,6 +38,11 @@ export default function AstrologersPage() {
   }
 
   useEffect(() => {
+    const cached = apiCache.get('astrologers');
+    if (cached) {
+      setAstrologers(cached);
+      setLoading(false);
+    }
     loadAstrologers();
   }, []);
 
@@ -68,6 +76,7 @@ export default function AstrologersPage() {
       }
 
       setIsDrawerOpen(false);
+      apiCache.clear();
       setName('');
       setSpecialization('Vedic');
       setExperience(5);

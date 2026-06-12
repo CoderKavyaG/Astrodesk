@@ -10,6 +10,7 @@ import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
 import { Client, Consultation } from '@/types';
 import { ZODIAC_SIGNS, CONSULTATION_TYPES } from '@/lib/constants';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
+import { apiCache } from '@/lib/cache';
 
 function TimelineItem({ session }: { session: Consultation }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -151,13 +152,14 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
   const [newFollowUpDate, setNewFollowUpDate] = useState('');
   const [newPaid, setNewPaid] = useState(false);
   const [isSavingConsultation, setIsSavingConsultation] = useState(false);
-
+  
   async function loadClientDetails() {
     try {
       const res = await fetch(`/api/clients/${params.id}`);
       if (!res.ok) throw new Error('Client not found');
       const data = await res.json();
       setClient(data);
+      apiCache.set(`client-${params.id}`, data);
     } catch (err) {
       console.error('Failed to load client details:', err);
     } finally {
@@ -166,6 +168,11 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
   }
 
   useEffect(() => {
+    const cached = apiCache.get(`client-${params.id}`);
+    if (cached) {
+      setClient(cached);
+      setLoading(false);
+    }
     loadClientDetails();
   }, [params.id]);
 
@@ -233,6 +240,7 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
       }
 
       setIsDrawerOpen(false);
+      apiCache.clear();
       // Reset form fields
       setNewType('birth-chart');
       if (astrologers.length > 0) {

@@ -10,6 +10,8 @@ import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
 import { Client } from '@/types';
 import { formatDate, formatCurrency } from '@/lib/utils';
 
+import { apiCache } from '@/lib/cache';
+
 export default function ClientList() {
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
@@ -17,12 +19,19 @@ export default function ClientList() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const cached = apiCache.get('clients');
+    if (cached) {
+      setClients(cached);
+      setLoading(false);
+    }
+
     async function loadClients() {
       try {
         const res = await fetch('/api/clients');
         if (!res.ok) throw new Error('Failed to fetch clients');
         const data = await res.json();
         setClients(data);
+        apiCache.set('clients', data);
       } catch (err) {
         console.error('Failed to load clients:', err);
       } finally {
