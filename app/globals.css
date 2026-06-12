@@ -1,26 +1,63 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg-base: #0C0C0F;          /* near-black canvas */
+    --bg-surface: #141417;       /* card/panel backgrounds */
+    --bg-elevated: #1C1C21;      /* hover states, selected rows */
+    --bg-overlay: #242429;       /* modals, dropdowns */
+    --border-subtle: #2A2A30;    /* dividers, card borders */
+    --border-default: #383840;   /* input borders, separators */
+    --text-primary: #F0F0F2;     /* headings, labels */
+    --text-secondary: #9090A0;   /* supporting text, metadata */
+    --text-muted: #58585E;       /* placeholders, disabled */
+    --accent-primary: #8B6FF5;   /* primary purple — CTAs, active states */
+    --accent-primary-hover: #7A5EE0;
+    --accent-glow: rgba(139, 111, 245, 0.15); /* subtle glow for focus rings */
+    --accent-amber: #D4A853;     /* secondary accent — astrological warmth */
+    --accent-amber-muted: rgba(212, 168, 83, 0.12);
+    --success: #4CAF7D;
+    --warning: #E8A838;
+    --error: #E05555;
+    --font-display: 'Inter', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+  }
+
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  /* Typography shortcuts as base custom utilities */
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-weight: 600;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-base);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-default);
 }
