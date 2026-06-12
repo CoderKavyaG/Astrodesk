@@ -6,6 +6,57 @@ async function main() {
   console.log('Clearing database...');
   await prisma.consultation.deleteMany();
   await prisma.client.deleteMany();
+  await prisma.astrologer.deleteMany();
+
+  console.log('Seeding astrologers...');
+  const astrologersData = [
+    {
+      name: 'Pandit Ramesh Joshi',
+      specialization: 'Vedic',
+      experience: 18,
+      phone: '+91 98100 12345',
+      email: 'ramesh@astrodesk.in',
+      bio: 'Senior Vedic astrologer with expertise in birth chart analysis and muhurta calculations.',
+      isActive: true,
+    },
+    {
+      name: 'Dr. Kavya Menon',
+      specialization: 'KP System',
+      experience: 11,
+      phone: '+91 98200 23456',
+      email: 'kavya@astrodesk.in',
+      bio: 'KP System specialist focused on prashna and event timing. Known for precise predictions.',
+      isActive: true,
+    },
+    {
+      name: 'Sunita Agarwal',
+      specialization: 'Numerology',
+      experience: 7,
+      phone: '+91 98300 34567',
+      email: 'sunita@astrodesk.in',
+      bio: 'Numerologist and Tarot reader. Handles remedial sessions and gemstone consultations.',
+      isActive: true,
+    },
+    {
+      name: 'Vikram Sinha',
+      specialization: 'Vastu',
+      experience: 14,
+      phone: '+91 98400 45678',
+      email: 'vikram@astrodesk.in',
+      bio: 'Vastu Shastra consultant. Works with residential and commercial properties.',
+      isActive: false,
+    },
+  ];
+
+  const astrologerInstances = [];
+  for (const astro of astrologersData) {
+    const instance = await prisma.astrologer.create({ data: astro });
+    astrologerInstances.push(instance);
+  }
+
+  const ramesh = astrologerInstances.find(a => a.name.includes('Ramesh'))!;
+  const kavya = astrologerInstances.find(a => a.name.includes('Kavya'))!;
+  const sunita = astrologerInstances.find(a => a.name.includes('Sunita'))!;
 
   console.log('Seeding clients...');
   const clientsData = [
@@ -142,9 +193,13 @@ async function main() {
     },
   ];
 
-  const consultationTypes = ['birth-chart', 'yearly', 'muhurta', 'prashna', 'remedial'];
-  const statuses = ['completed', 'scheduled', 'cancelled'];
+  const clientInstances = [];
+  for (const clientData of clientsData) {
+    const instance = await prisma.client.create({ data: clientData });
+    clientInstances.push(instance);
+  }
 
+  const consultationTypes = ['birth-chart', 'yearly', 'muhurta', 'prashna', 'remedial'];
   const sessionNotesPool = [
     'Reviewed transit of Saturn over natal moon. Recommended fasting on Saturdays.',
     'Detailed analysis of the 10th house lord position. Suggested yellow sapphire for career growth.',
@@ -165,62 +220,158 @@ async function main() {
     'Observe fast on Thursdays and avoid salt during the day.',
   ];
 
-  // Base date around 6 months ago to spread consultations
-  const baseDate = new Date();
-  baseDate.setMonth(baseDate.getMonth() - 6);
-
   console.log('Seeding consultations...');
-  for (const clientData of clientsData) {
-    const client = await prisma.client.create({ data: clientData });
+  let totalConsultations = 0;
 
-    // 3 to 5 consultations per client
-    const numConsultations = Math.floor(Math.random() * 3) + 3;
+  // Function to assign astrologer based on target distribution
+  // Ramesh: 40%, Kavya: 35%, Sunita: 25%, Vikram: 0%
+  const getAssignedAstrologer = () => {
+    const rand = Math.random();
+    if (rand < 0.40) return ramesh;
+    if (rand < 0.75) return kavya;
+    return sunita;
+  };
 
-    for (let i = 0; i < numConsultations; i++) {
-      // Calculate a progressive date
-      const scheduledAt = new Date(baseDate);
-      scheduledAt.setDate(scheduledAt.getDate() + Math.floor(Math.random() * 180));
-      // Random hour between 9 AM and 6 PM
-      scheduledAt.setHours(9 + Math.floor(Math.random() * 9), 0, 0, 0);
+  // 1. First, seed past completed/cancelled consultations across the last 6 months (Jan-Jun 2026)
+  // Let's seed around 40 completed consultations
+  const basePastDate = new Date('2026-01-01T09:00:00Z');
+  
+  for (let i = 0; i < 40; i++) {
+    const client = clientInstances[i % clientInstances.length];
+    const astrologer = getAssignedAstrologer();
+    
+    // Spread dates over ~160 days
+    const scheduledAt = new Date(basePastDate.getTime() + i * 4 * 24 * 60 * 60 * 1000);
+    scheduledAt.setHours(9 + Math.floor(Math.random() * 8), 0, 0, 0);
 
-      // Determine status based on relation to current time (Jun 12, 2026)
-      const now = new Date();
-      let status = 'completed';
-      if (scheduledAt > now) {
-        status = Math.random() > 0.15 ? 'scheduled' : 'cancelled';
-      } else {
-        status = Math.random() > 0.1 ? 'completed' : 'cancelled';
-      }
+    const type = consultationTypes[Math.floor(Math.random() * consultationTypes.length)];
+    const amount = Math.floor(Math.random() * 10) * 500 + 500; // 500 to 5000 INR
+    const paid = Math.random() > 0.15; // 85% paid
+    const status = Math.random() > 0.08 ? 'completed' : 'cancelled';
 
-      const type = consultationTypes[Math.floor(Math.random() * consultationTypes.length)];
-      const amount = Math.floor(Math.random() * 10) * 500 + 500; // 500, 1000, ..., 5000
-      const paid = status === 'completed' ? true : Math.random() > 0.5;
+    const sessionNotes = status === 'completed' ? sessionNotesPool[Math.floor(Math.random() * sessionNotesPool.length)] : null;
+    const remedies = status === 'completed' && Math.random() > 0.3 ? remediesPool[Math.floor(Math.random() * remediesPool.length)] : null;
 
-      const sessionNotes = status !== 'scheduled' ? sessionNotesPool[Math.floor(Math.random() * sessionNotesPool.length)] : null;
-      const remedies = status === 'completed' && Math.random() > 0.3 ? remediesPool[Math.floor(Math.random() * remediesPool.length)] : null;
-
-      const followUpDate = status === 'completed' && Math.random() > 0.5
-        ? new Date(scheduledAt.getTime() + 30 * 24 * 60 * 60 * 1000) // 30 days later
-        : null;
-
-      await prisma.consultation.create({
-        data: {
-          clientId: client.id,
-          type,
-          status,
-          scheduledAt,
-          durationMinutes: Math.random() > 0.5 ? 60 : 45,
-          amount,
-          paid,
-          sessionNotes,
-          remedies,
-          followUpDate,
-        },
-      });
-    }
+    await prisma.consultation.create({
+      data: {
+        clientId: client.id,
+        astrologerId: astrologer.id,
+        type,
+        status,
+        scheduledAt,
+        durationMinutes: Math.random() > 0.5 ? 60 : 45,
+        amount,
+        paid,
+        sessionNotes,
+        remedies,
+      },
+    });
+    totalConsultations++;
   }
 
-  console.log('Seeding complete successfully.');
+  // 2. Seed at least 6 future-dated scheduled consultations (Upcoming Panel check)
+  const futureDates = [1, 3, 5, 7, 9, 12];
+  const futureClients = [
+    clientInstances[0], // Aarav
+    clientInstances[3], // Riya
+    clientInstances[4], // Kabir
+    clientInstances[7], // Meera
+    clientInstances[11], // Kriti
+    clientInstances[1], // Ishaan
+  ];
+  const futureAstrologers = [ramesh, kavya, sunita, ramesh, kavya, ramesh];
+  const futureTypes = ['birth-chart', 'yearly', 'prashna', 'muhurta', 'remedial', 'yearly'];
+
+  for (let i = 0; i < 6; i++) {
+    const scheduledAt = new Date();
+    scheduledAt.setDate(scheduledAt.getDate() + futureDates[i]);
+    scheduledAt.setHours(10 + (i % 3), 0, 0, 0); // 10:00 AM, 11:00 AM, etc.
+
+    await prisma.consultation.create({
+      data: {
+        clientId: futureClients[i].id,
+        astrologerId: futureAstrologers[i].id,
+        type: futureTypes[i],
+        status: 'scheduled',
+        scheduledAt,
+        durationMinutes: 60,
+        amount: 1500 + (i * 500),
+        paid: false,
+      },
+    });
+    totalConsultations++;
+  }
+
+  // 3. Seed at least 3 consultations with paid: false and status: "completed" (for Unpaid Action Center card)
+  const unpaidClients = [clientInstances[2], clientInstances[5], clientInstances[8]];
+  for (let i = 0; i < 3; i++) {
+    const scheduledAt = new Date();
+    scheduledAt.setDate(scheduledAt.getDate() - (5 + i * 5)); // 5, 10, 15 days ago
+
+    await prisma.consultation.create({
+      data: {
+        clientId: unpaidClients[i].id,
+        astrologerId: getAssignedAstrologer().id,
+        type: 'remedial',
+        status: 'completed',
+        scheduledAt,
+        durationMinutes: 45,
+        amount: 2000,
+        paid: false,
+        sessionNotes: 'Completed remedial session. Client promised to send money online.',
+      },
+    });
+    totalConsultations++;
+  }
+
+  // 4. Seed at least 2 clients with followUpDate in the past (for Overdue Action Center card)
+  // Let's modify or create 2 completed consultations in the past with followUpDate set to past dates
+  const overdueClients = [clientInstances[6], clientInstances[9]];
+  for (let i = 0; i < 2; i++) {
+    const scheduledAt = new Date();
+    scheduledAt.setDate(scheduledAt.getDate() - 40); // 40 days ago
+    const followUpDate = new Date();
+    followUpDate.setDate(followUpDate.getDate() - (10 + i * 5)); // 10, 15 days ago
+
+    await prisma.consultation.create({
+      data: {
+        clientId: overdueClients[i].id,
+        astrologerId: getAssignedAstrologer().id,
+        type: 'yearly',
+        status: 'completed',
+        scheduledAt,
+        durationMinutes: 60,
+        amount: 3000,
+        paid: true,
+        sessionNotes: 'Yearly reading completed. Asked client to report back.',
+        followUpDate,
+      },
+    });
+    totalConsultations++;
+  }
+
+  // 5. Seed at least 2 consultations with status: "cancelled" in the last 30 days (for No-show Action Center card)
+  const cancelledClients = [clientInstances[10], clientInstances[7]];
+  for (let i = 0; i < 2; i++) {
+    const scheduledAt = new Date();
+    scheduledAt.setDate(scheduledAt.getDate() - (12 + i * 6)); // 12, 18 days ago
+
+    await prisma.consultation.create({
+      data: {
+        clientId: cancelledClients[i].id,
+        astrologerId: getAssignedAstrologer().id,
+        type: 'birth-chart',
+        status: 'cancelled',
+        scheduledAt,
+        durationMinutes: 60,
+        amount: 1200,
+        paid: false,
+      },
+    });
+    totalConsultations++;
+  }
+
+  console.log(`Seeding complete. Seeded 4 astrologers, 12 clients, and ${totalConsultations} consultations total.`);
 }
 
 main()
