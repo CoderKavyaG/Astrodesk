@@ -140,10 +140,15 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // New Consultation Form states
+  const [astrologers, setAstrologers] = useState<any[]>([]);
   const [newType, setNewType] = useState('birth-chart');
+  const [newAstrologerId, setNewAstrologerId] = useState('');
   const [newScheduledAt, setNewScheduledAt] = useState('');
   const [newDuration, setNewDuration] = useState(60);
   const [newAmount, setNewAmount] = useState('');
+  const [newSessionNotes, setNewSessionNotes] = useState('');
+  const [newRemedies, setNewRemedies] = useState('');
+  const [newFollowUpDate, setNewFollowUpDate] = useState('');
   const [newPaid, setNewPaid] = useState(false);
   const [isSavingConsultation, setIsSavingConsultation] = useState(false);
 
@@ -165,6 +170,25 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
   }, [params.id]);
 
   useEffect(() => {
+    async function loadActiveAstrologers() {
+      try {
+        const res = await fetch('/api/astrologers');
+        if (res.ok) {
+          const data = await res.json();
+          const active = data.filter((a: any) => a.isActive);
+          setAstrologers(active);
+          if (active.length > 0) {
+            setNewAstrologerId(active[0].id);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load active astrologers list:', err);
+      }
+    }
+    loadActiveAstrologers();
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
       if (searchParams.get('addConsultation') === 'true') {
@@ -183,11 +207,15 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
     setIsSavingConsultation(true);
     const payload = {
       clientId: params.id,
+      astrologerId: newAstrologerId || null,
       type: newType,
       scheduledAt: new Date(newScheduledAt).toISOString(),
       durationMinutes: Number(newDuration),
       amount: newAmount ? Number(newAmount) : null,
       paid: newPaid,
+      sessionNotes: newSessionNotes || null,
+      remedies: newRemedies || null,
+      followUpDate: newFollowUpDate ? new Date(newFollowUpDate).toISOString() : null,
     };
 
     try {
@@ -207,9 +235,17 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
       setIsDrawerOpen(false);
       // Reset form fields
       setNewType('birth-chart');
+      if (astrologers.length > 0) {
+        setNewAstrologerId(astrologers[0].id);
+      } else {
+        setNewAstrologerId('');
+      }
       setNewScheduledAt('');
       setNewDuration(60);
       setNewAmount('');
+      setNewSessionNotes('');
+      setNewRemedies('');
+      setNewFollowUpDate('');
       setNewPaid(false);
 
       // Reload client details to pull the new consultation in history
@@ -446,7 +482,7 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
           <div className="fixed inset-0 cursor-default" onClick={() => setIsDrawerOpen(false)} />
           <form
             onSubmit={handleAddConsultation}
-            className="w-full max-w-md bg-[--bg-surface] border-l border-[--border-subtle] h-screen p-6 relative flex flex-col justify-between shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-slide-in overflow-y-auto"
+            className="w-[480px] max-w-[480px] bg-[--bg-surface] border-l border-[--border-subtle] h-screen p-6 relative flex flex-col justify-between shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-slide-in overflow-y-auto"
           >
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[--border-subtle] mb-6">
@@ -475,6 +511,24 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                     {CONSULTATION_TYPES.map((t) => (
                       <option key={t.value} value={t.value}>
                         {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium uppercase text-[--text-secondary] block mb-1">
+                    Assigned Astrologer
+                  </label>
+                  <select
+                    value={newAstrologerId}
+                    onChange={(e) => setNewAstrologerId(e.target.value)}
+                    className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
+                  >
+                    <option value="">Select Astrologer</option>
+                    {astrologers.map((astro) => (
+                      <option key={astro.id} value={astro.id}>
+                        {astro.name} ({astro.specialization})
                       </option>
                     ))}
                   </select>
@@ -513,6 +567,44 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                     placeholder="1500"
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value)}
+                    className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium uppercase text-[--text-secondary] block mb-1">
+                    Session Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Brief notes for this session..."
+                    value={newSessionNotes}
+                    onChange={(e) => setNewSessionNotes(e.target.value)}
+                    className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] p-2.5 focus:outline-none focus:border-[--accent-primary] resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium uppercase text-[--text-secondary] block mb-1">
+                    Remedies Prescribed
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="Remedies or recommendations..."
+                    value={newRemedies}
+                    onChange={(e) => setNewRemedies(e.target.value)}
+                    className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] p-2.5 focus:outline-none focus:border-[--accent-primary] resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium uppercase text-[--text-secondary] block mb-1">
+                    Follow-Up Date
+                  </label>
+                  <input
+                    type="date"
+                    value={newFollowUpDate}
+                    onChange={(e) => setNewFollowUpDate(e.target.value)}
                     className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
                   />
                 </div>
