@@ -193,9 +193,55 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Row 3 Placeholder */}
-      <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-5 h-[200px] flex items-center justify-center text-[--text-muted] text-[13px]">
-        Zodiac distribution will be built here in the next step.
+      {/* Row 3: Consultations by Zodiac Sign (Custom pure Tailwind progress bars) */}
+      <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-5">
+        <div className="mb-6">
+          <h3 className="text-[14px] font-semibold text-[--text-primary] tracking-tight">
+            Consultations by Zodiac Sign
+          </h3>
+          <span className="text-[11px] text-[--text-muted]">
+            Ranked distribution of client consulting volume by astrological sign
+          </span>
+        </div>
+
+        <div className="space-y-4 max-w-3xl">
+          {[
+            { name: 'Aries', symbol: '♈', count: 12 },
+            { name: 'Taurus', symbol: '♉', count: 9 },
+            { name: 'Leo', symbol: '♌', count: 8 },
+            { name: 'Gemini', symbol: '♊', count: 6 },
+            { name: 'Virgo', symbol: '♍', count: 4 },
+            { name: 'Scorpio', symbol: '♏', count: 3 },
+            { name: 'Libra', symbol: '♎', count: 1 },
+          ].map((item, idx, arr) => {
+            const maxVal = Math.max(...arr.map((z) => z.count), 1);
+            const percent = (item.count / maxVal) * 100;
+            return (
+              <div key={item.name} className="flex items-center gap-4 text-[13px]">
+                {/* Sign Label */}
+                <span className="w-24 font-medium text-[--text-primary] flex items-center gap-2 select-none shrink-0">
+                  <span className="text-[15px] text-[--accent-amber] font-mono leading-none">
+                    {item.symbol}
+                  </span>
+                  <span>{item.name}</span>
+                </span>
+                
+                {/* Progress bar track */}
+                <div className="flex-1 h-2.5 bg-[--bg-overlay] rounded-[--radius-sm] overflow-hidden border border-[--border-subtle] relative">
+                  <div
+                    className="h-full bg-gradient-to-r from-[--accent-primary] to-[#a085ff] rounded-[--radius-sm] transition-all duration-1000 ease-out"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+
+                {/* Session count */}
+                <span className="w-24 text-right font-mono text-[--text-secondary] shrink-0 text-[12px]">
+                  <span className="text-[--text-primary] font-semibold">{item.count}</span> sessions
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
