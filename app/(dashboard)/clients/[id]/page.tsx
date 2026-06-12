@@ -1,16 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Calendar, Mail, Phone, MapPin, Tag, Briefcase, Plus, UserCircle, Landmark, ExternalLink, CalendarDays, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { ChevronLeft, Calendar, Mail, Phone, MapPin, Briefcase, Plus, ExternalLink, CalendarDays, Clock, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Badge from '@/components/ui/Badge';
 import { Client, Consultation } from '@/types';
 import { ZODIAC_SIGNS, CONSULTATION_TYPES } from '@/lib/constants';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
 
-// Timeline Item with expand toggle for notes
 function TimelineItem({ session }: { session: Consultation }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -54,11 +53,11 @@ function TimelineItem({ session }: { session: Consultation }) {
           <div className="flex items-center gap-2">
             <Badge variant={session.status as any}>{session.status}</Badge>
             {session.paid ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[rgba(76,175,125,0.12)] text-[#4CAF7D] border border-transparent">
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[rgba(76,175,125,0.12)] text-[#4CAF7D]">
                 Paid
               </span>
             ) : (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[rgba(224,85,85,0.12)] text-[#E05555] border border-transparent">
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[rgba(224,85,85,0.12)] text-[#E05555]">
                 Unpaid
               </span>
             )}
@@ -78,14 +77,10 @@ function TimelineItem({ session }: { session: Consultation }) {
           </div>
         </div>
 
-        {/* Row 3: Session Notes (expandable) */}
+        {/* Row 3: Session Notes */}
         {session.sessionNotes && (
           <div className="mb-3">
-            <p
-              className={`text-[13px] text-[--text-secondary] leading-relaxed transition-all ${
-                isExpanded ? '' : 'line-clamp-2'
-              }`}
-            >
+            <p className={`text-[13px] text-[--text-secondary] leading-relaxed ${isExpanded ? '' : 'line-clamp-2'}`}>
               {session.sessionNotes}
             </p>
             {session.sessionNotes.length > 100 && (
@@ -99,7 +94,7 @@ function TimelineItem({ session }: { session: Consultation }) {
           </div>
         )}
 
-        {/* Remedies Prescribed */}
+        {/* Remedies */}
         {session.remedies && (
           <div className="mt-2 p-2.5 rounded-[--radius-sm] bg-[--bg-overlay] border border-[--border-subtle] text-[12px]">
             <span className="text-[10px] font-semibold text-[--accent-amber] uppercase tracking-wider block mb-1">
@@ -133,71 +128,82 @@ function TimelineItem({ session }: { session: Consultation }) {
 
 export default function ClientDetail({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const [client, setClient] = useState<Client | null>(null);
+  const [loading, setLoading] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  // Mock data for initial client details
-  const mockClient: Client = {
-    id: params.id,
-    name: 'Aarav Sharma',
-    email: 'aarav.sharma@example.com',
-    phone: '+91 98765 43210',
-    dateOfBirth: '1990-04-15T08:30:00Z',
-    birthPlace: 'Delhi, India',
-    zodiacSign: 'Aries',
-    occupation: 'Software Engineer',
-    notes: 'Aarav has been a recurring client seeking career guidance. Recommended Saturn/Rahu transit corrections. Wants to know timing for purchasing a house.',
-    tags: JSON.stringify(['vip', 'repeat']),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+  // New Consultation Form states
+  const [newType, setNewType] = useState('birth-chart');
+  const [newScheduledAt, setNewScheduledAt] = useState('');
+  const [newDuration, setNewDuration] = useState(60);
+  const [newAmount, setNewAmount] = useState('');
+  const [newPaid, setNewPaid] = useState(false);
+  const [isSavingConsultation, setIsSavingConsultation] = useState(false);
 
-  const mockConsultations: Consultation[] = [
-    {
-      id: '1',
+  async function loadClientDetails() {
+    try {
+      const res = await fetch(`/api/clients/${params.id}`);
+      if (!res.ok) throw new Error('Client not found');
+      const data = await res.json();
+      setClient(data);
+    } catch (err) {
+      console.error('Failed to load client details:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadClientDetails();
+  }, [params.id]);
+
+  const handleAddConsultation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newScheduledAt) {
+      alert('Scheduled Date & Time is required');
+      return;
+    }
+
+    setIsSavingConsultation(true);
+    const payload = {
       clientId: params.id,
-      type: 'birth-chart',
-      status: 'completed',
-      scheduledAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 60,
-      amount: 1500,
-      paid: true,
-      sessionNotes: 'Analyzed natal chart. 10th house is governed by Saturn, currently under positive transits. Suggested changes in career path around mid-2026. Advised to stay patient during early parts of year.',
-      remedies: 'Wear red coral on a Tuesday morning after chanting Mars Beej Mantra.',
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '2',
-      clientId: params.id,
-      type: 'remedial',
-      status: 'completed',
-      scheduledAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 45,
-      amount: 1000,
-      paid: true,
-      sessionNotes: 'Focused remedial session for Sade Sati concerns. Walked through the remedies including Saturday lighting of mustard oil lamp under peepal tree.',
-      remedies: 'Light a mustard oil lamp under a peepal tree on Saturdays at dusk.',
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '3',
-      clientId: params.id,
-      type: 'yearly',
-      status: 'scheduled',
-      scheduledAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 60,
-      amount: 2000,
-      paid: false,
-      sessionNotes: null,
-      remedies: null,
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ];
+      type: newType,
+      scheduledAt: new Date(newScheduledAt).toISOString(),
+      durationMinutes: Number(newDuration),
+      amount: newAmount ? Number(newAmount) : null,
+      paid: newPaid,
+    };
+
+    try {
+      const res = await fetch('/api/consultations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Failed to save consultation');
+      }
+
+      setIsDrawerOpen(false);
+      // Reset form fields
+      setNewType('birth-chart');
+      setNewScheduledAt('');
+      setNewDuration(60);
+      setNewAmount('');
+      setNewPaid(false);
+
+      // Reload client details to pull the new consultation in history
+      loadClientDetails();
+    } catch (err: any) {
+      alert(err.message || 'Something went wrong while saving consultation');
+    } finally {
+      setIsSavingConsultation(false);
+    }
+  };
 
   const getInitials = (name: string) => {
     return name
@@ -213,8 +219,29 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
     return ZODIAC_SIGNS.find((z) => z.name.toLowerCase() === signName.toLowerCase());
   };
 
-  const tags = JSON.parse(mockClient.tags || '[]');
-  const zodiac = getZodiacDetails(mockClient.zodiacSign);
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-24 text-[14px] text-[--text-secondary] font-mono">
+        <Loader2 className="w-5 h-5 animate-spin mr-2 text-[--accent-primary]" /> Loading client details...
+      </div>
+    );
+  }
+
+  if (!client) {
+    return (
+      <div className="flex flex-col items-center justify-center p-24 text-center">
+        <h3 className="text-[16px] font-semibold text-[--text-primary]">Client Not Found</h3>
+        <p className="text-[14px] text-[--text-secondary] mt-1 mb-6">The requested client record does not exist.</p>
+        <Link href="/clients" className="bg-[--accent-primary] text-white px-4 py-2 text-[13px] font-medium rounded-[--radius-sm]">
+          Back to Clients
+        </Link>
+      </div>
+    );
+  }
+
+  const tags = JSON.parse(client.tags || '[]');
+  const zodiac = getZodiacDetails(client.zodiacSign);
+  const history = client.consultations || [];
 
   return (
     <div className="flex flex-col relative min-h-full">
@@ -232,14 +259,13 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
         {/* Left Column (35% Info Card) */}
         <div className="lg:col-span-1 bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-6 sticky top-6">
           <div className="flex flex-col items-center text-center pb-6 border-b border-[--border-subtle] mb-6">
-            {/* Avatar 48px circle */}
             <div className="w-16 h-16 rounded-full bg-[--bg-overlay] border border-[--border-subtle] flex items-center justify-center mb-4">
               <span className="text-[20px] font-semibold text-[--accent-primary]">
-                {getInitials(mockClient.name)}
+                {getInitials(client.name)}
               </span>
             </div>
             <h2 className="text-[20px] font-semibold text-[--text-primary] tracking-tight mb-1">
-              {mockClient.name}
+              {client.name}
             </h2>
             <div className="flex items-center gap-1.5 mt-1">
               {tags.map((tag: string) => (
@@ -256,71 +282,57 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
           {/* Details Row Info */}
           <div className="space-y-4 text-[13px]">
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <Phone className="w-3.5 h-3.5 text-[--text-muted]" /> Phone
-              </span>
-              <span className="font-mono text-[--text-primary]">{mockClient.phone}</span>
+              <span className="text-[--text-secondary] select-none">Phone</span>
+              <span className="font-mono text-[--text-primary]">{client.phone}</span>
             </div>
 
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <Mail className="w-3.5 h-3.5 text-[--text-muted]" /> Email
-              </span>
+              <span className="text-[--text-secondary] select-none">Email</span>
               <span className="text-[--text-primary] truncate max-w-[150px]">
-                {mockClient.email || '—'}
+                {client.email || '—'}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <CalendarDays className="w-3.5 h-3.5 text-[--text-muted]" /> DOB
-              </span>
+              <span className="text-[--text-secondary] select-none">DOB</span>
               <span className="font-mono text-[--text-primary]">
-                {formatDate(mockClient.dateOfBirth)}
+                {formatDate(client.dateOfBirth)}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <MapPin className="w-3.5 h-3.5 text-[--text-muted]" /> Birth Place
-              </span>
+              <span className="text-[--text-secondary] select-none">Birth Place</span>
               <span className="text-[--text-primary] truncate max-w-[150px]">
-                {mockClient.birthPlace || '—'}
+                {client.birthPlace || '—'}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <Landmark className="w-3.5 h-3.5 text-[--text-muted]" /> Zodiac
-              </span>
+              <span className="text-[--text-secondary] select-none">Zodiac</span>
               <span className="text-[--text-primary]">
-                {zodiac ? `${zodiac.symbol} ${zodiac.name}` : mockClient.zodiacSign || '—'}
+                {zodiac ? `${zodiac.symbol} ${zodiac.name}` : client.zodiacSign || '—'}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
-              <span className="text-[--text-secondary] flex items-center gap-2 select-none">
-                <Briefcase className="w-3.5 h-3.5 text-[--text-muted]" /> Occupation
-              </span>
-              <span className="text-[--text-primary]">{mockClient.occupation || '—'}</span>
+              <span className="text-[--text-secondary] select-none">Occupation</span>
+              <span className="text-[--text-primary]">{client.occupation || '—'}</span>
             </div>
           </div>
 
-          {/* Client Notes Area */}
-          {mockClient.notes && (
+          {client.notes && (
             <div className="mt-6 pt-5 border-t border-[--border-subtle]">
               <span className="text-[10px] font-semibold tracking-wider text-[--text-secondary] uppercase block mb-2 select-none">
                 General Notes
               </span>
               <p className="text-[13px] text-[--text-secondary] leading-relaxed bg-[--bg-overlay] p-3 rounded-[--radius-sm] border border-[--border-subtle]">
-                {mockClient.notes}
+                {client.notes}
               </p>
             </div>
           )}
 
-          {/* Edit Button */}
           <button
-            onClick={() => router.push(`/clients/${mockClient.id}/edit`)}
+            onClick={() => router.push(`/clients/${client.id}/edit`)}
             className="w-full mt-6 border border-[--border-subtle] hover:border-[--border-default] hover:bg-[--bg-elevated] text-[--text-primary] h-9 text-[13px] font-medium rounded-[--radius-sm] transition-all cursor-pointer"
           >
             Edit Client Info
@@ -329,7 +341,6 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
 
         {/* Right Column (65% Consultation History) */}
         <div className="lg:col-span-2">
-          {/* Header row in history block */}
           <div className="flex items-center justify-between mb-6 pb-2 border-b border-[--border-subtle]">
             <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[--text-secondary]">
               Consultation History
@@ -342,14 +353,13 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
             </button>
           </div>
 
-          {/* Timeline list */}
-          {mockConsultations.length === 0 ? (
+          {history.length === 0 ? (
             <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-8 text-center text-[13px] text-[--text-muted]">
               No consultations logged for this client yet.
             </div>
           ) : (
             <div className="flex flex-col">
-              {mockConsultations.map((session) => (
+              {history.map((session) => (
                 <TimelineItem key={session.id} session={session} />
               ))}
             </div>
@@ -357,21 +367,21 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
         </div>
       </div>
 
-      {/* Slide-over Drawer Backdrop (simple mock implementation) */}
+      {/* Slide-over Drawer Panel */}
       {isDrawerOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end transition-opacity">
-          <div
-            className="fixed inset-0 cursor-default"
-            onClick={() => setIsDrawerOpen(false)}
-          />
-          {/* Drawer Panel content */}
-          <div className="w-full max-w-md bg-[--bg-surface] border-l border-[--border-subtle] h-screen p-6 relative flex flex-col justify-between shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-slide-in overflow-y-auto">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end">
+          <div className="fixed inset-0 cursor-default" onClick={() => setIsDrawerOpen(false)} />
+          <form
+            onSubmit={handleAddConsultation}
+            className="w-full max-w-md bg-[--bg-surface] border-l border-[--border-subtle] h-screen p-6 relative flex flex-col justify-between shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-slide-in overflow-y-auto"
+          >
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[--border-subtle] mb-6">
                 <h3 className="text-[16px] font-semibold text-[--text-primary]">
                   Add Consultation
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setIsDrawerOpen(false)}
                   className="text-[--text-muted] hover:text-[--text-primary] text-[12px] cursor-pointer"
                 >
@@ -379,18 +389,21 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                 </button>
               </div>
 
-              {/* ConsultationForm mock inside drawer */}
               <div className="space-y-4">
                 <div>
                   <label className="text-[11px] font-medium uppercase text-[--text-secondary] block mb-1">
                     Consultation Type
                   </label>
-                  <select className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]">
-                    <option value="birth-chart">Birth Chart</option>
-                    <option value="yearly">Yearly Reading</option>
-                    <option value="muhurta">Muhurta</option>
-                    <option value="prashna">Prashna</option>
-                    <option value="remedial">Remedial Session</option>
+                  <select
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value)}
+                    className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
+                  >
+                    {CONSULTATION_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -400,6 +413,8 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                   </label>
                   <input
                     type="datetime-local"
+                    value={newScheduledAt}
+                    onChange={(e) => setNewScheduledAt(e.target.value)}
                     className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
                   />
                 </div>
@@ -410,7 +425,8 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                   </label>
                   <input
                     type="number"
-                    defaultValue="60"
+                    value={newDuration}
+                    onChange={(e) => setNewDuration(Number(e.target.value))}
                     className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
                   />
                 </div>
@@ -422,6 +438,8 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                   <input
                     type="number"
                     placeholder="1500"
+                    value={newAmount}
+                    onChange={(e) => setNewAmount(e.target.value)}
                     className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 focus:outline-none focus:border-[--accent-primary]"
                   />
                 </div>
@@ -430,6 +448,8 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
                   <input
                     id="paid-checkbox"
                     type="checkbox"
+                    checked={newPaid}
+                    onChange={(e) => setNewPaid(e.target.checked)}
                     className="rounded-[4px] border-[--border-default] bg-[--bg-overlay] w-4 h-4 text-[--accent-primary] focus:ring-[--accent-glow]"
                   />
                   <label htmlFor="paid-checkbox" className="text-[13px] text-[--text-secondary]">
@@ -441,22 +461,23 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
 
             <div className="pt-4 border-t border-[--border-subtle] flex items-center justify-end gap-3 mt-8">
               <button
+                type="button"
                 onClick={() => setIsDrawerOpen(false)}
+                disabled={isSavingConsultation}
                 className="text-[--text-secondary] hover:text-[--text-primary] text-[13px] h-8 px-4 font-medium cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  alert('Consultation saved successfully');
-                  setIsDrawerOpen(false);
-                }}
-                className="bg-[--accent-primary] hover:bg-[--accent-primary-hover] text-white h-8 px-4 text-[13px] font-medium rounded-[--radius-sm] cursor-pointer"
+                type="submit"
+                disabled={isSavingConsultation}
+                className="bg-[--accent-primary] hover:bg-[--accent-primary-hover] text-white h-8 px-4 text-[13px] font-medium rounded-[--radius-sm] flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
+                {isSavingConsultation && <Loader2 className="w-3 h-3 animate-spin" />}
                 Save Consultation
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

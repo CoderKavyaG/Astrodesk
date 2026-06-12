@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, UserX } from 'lucide-react';
+import { Search, Plus, UserX, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { Client } from '@/types';
@@ -12,71 +12,25 @@ import { formatDate } from '@/lib/utils';
 
 export default function ClientList() {
   const router = useRouter();
+  const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  // Mock clients data for initial visual layout commit
-  const mockClients: Client[] = [
-    {
-      id: '1',
-      name: 'Aarav Sharma',
-      email: 'aarav.sharma@example.com',
-      phone: '+91 98765 43210',
-      dateOfBirth: '1990-04-15T08:30:00Z',
-      birthPlace: 'Delhi',
-      zodiacSign: 'Aries',
-      occupation: 'Software Engineer',
-      notes: null,
-      tags: JSON.stringify(['vip', 'repeat']),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      _count: { consultations: 5 },
-    },
-    {
-      id: '2',
-      name: 'Ishaan Patel',
-      email: 'ishaan.patel@example.com',
-      phone: '+91 87654 32109',
-      dateOfBirth: '1985-05-10T14:45:00Z',
-      birthPlace: 'Ahmedabad',
-      zodiacSign: 'Taurus',
-      occupation: 'Business Owner',
-      notes: null,
-      tags: JSON.stringify(['vip']),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      _count: { consultations: 3 },
-    },
-    {
-      id: '3',
-      name: 'Ananya Iyer',
-      email: 'ananya.iyer@example.com',
-      phone: '+91 76543 21098',
-      dateOfBirth: '1995-06-21T11:15:00Z',
-      birthPlace: 'Chennai',
-      zodiacSign: 'Gemini',
-      occupation: 'Marketing Manager',
-      notes: null,
-      tags: JSON.stringify(['repeat']),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      _count: { consultations: 4 },
-    },
-    {
-      id: '4',
-      name: 'Riya Sen',
-      email: 'riya.sen@example.com',
-      phone: '+91 65432 10987',
-      dateOfBirth: '1992-07-12T23:30:00Z',
-      birthPlace: 'Kolkata',
-      zodiacSign: 'Cancer',
-      occupation: 'Designer',
-      notes: null,
-      tags: JSON.stringify([]),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      _count: { consultations: 1 },
-    },
-  ];
+  useEffect(() => {
+    async function loadClients() {
+      try {
+        const res = await fetch('/api/clients');
+        if (!res.ok) throw new Error('Failed to fetch clients');
+        const data = await res.json();
+        setClients(data);
+      } catch (err) {
+        console.error('Failed to load clients:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadClients();
+  }, []);
 
   const getInitials = (name: string) => {
     return name
@@ -94,7 +48,7 @@ export default function ClientList() {
   };
 
   // Filter logic
-  const filteredClients = mockClients.filter((client) => {
+  const filteredClients = clients.filter((client) => {
     const query = searchQuery.toLowerCase();
     const nameMatch = client.name.toLowerCase().includes(query);
     const phoneMatch = client.phone.toLowerCase().includes(query);
@@ -119,7 +73,7 @@ export default function ClientList() {
     <div className="flex flex-col">
       <PageHeader
         title="Clients"
-        description={`${mockClients.length} clients registered in your workspace`}
+        description={loading ? 'Loading...' : `${clients.length} clients registered in your workspace`}
       >
         <button
           onClick={handleAddClient}
@@ -145,7 +99,11 @@ export default function ClientList() {
       </div>
 
       {/* Clients Table */}
-      {filteredClients.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center p-12 text-[14px] text-[--text-secondary] font-mono">
+          <Loader2 className="w-5 h-5 animate-spin mr-2 text-[--accent-primary]" /> Loading clients list...
+        </div>
+      ) : filteredClients.length === 0 ? (
         <EmptyState
           title="No clients found"
           description={

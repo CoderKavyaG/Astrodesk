@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, Plus, Sparkles } from 'lucide-react';
+import { X, Plus, Sparkles, Loader2 } from 'lucide-react';
 import { ZODIAC_SIGNS } from '@/lib/constants';
 import { Client } from '@/types';
 
@@ -13,6 +13,7 @@ interface ClientFormProps {
 
 export default function ClientForm({ initialData, isEdit = false }: ClientFormProps) {
   const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
   const [name, setName] = useState(initialData?.name || '');
@@ -57,7 +58,7 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
     setTags(tags.filter((_, i) => i !== indexToRemove));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: { name?: string; phone?: string } = {};
 
@@ -73,7 +74,7 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
       return;
     }
 
-    // Call API (will wire fully later, for now simulate saving)
+    setIsSubmitting(true);
     const payload = {
       name,
       phone,
@@ -86,9 +87,31 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
       tags: JSON.stringify(tags),
     };
 
-    console.log('Saving client payload:', payload);
-    alert(isEdit ? 'Client updated successfully!' : 'Client created successfully!');
-    router.push(isEdit && initialData ? `/clients/${initialData.id}` : '/clients');
+    try {
+      const url = isEdit && initialData ? `/api/clients/${initialData.id}` : '/api/clients';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Failed to save client details');
+      }
+
+      const savedClient = await res.json();
+      router.push(`/clients/${savedClient.id}`);
+      router.refresh();
+    } catch (error: any) {
+      alert(error.message || 'Something went wrong while saving client');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -101,12 +124,13 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
         <input
           type="text"
           value={name}
+          disabled={isSubmitting}
           onChange={(e) => {
             setName(e.target.value);
             if (errors.name) setErrors({ ...errors, name: undefined });
           }}
           placeholder="E.g. Aarav Sharma"
-          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
         />
         {errors.name && (
           <span className="text-[12px] text-[--error] mt-1 block">
@@ -123,12 +147,13 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
         <input
           type="text"
           value={phone}
+          disabled={isSubmitting}
           onChange={(e) => {
             setPhone(e.target.value);
             if (errors.phone) setErrors({ ...errors, phone: undefined });
           }}
           placeholder="E.g. +91 98765 43210"
-          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
         />
         {errors.phone && (
           <span className="text-[12px] text-[--error] mt-1 block">
@@ -145,9 +170,10 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
         <input
           type="email"
           value={email}
+          disabled={isSubmitting}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="E.g. aarav.sharma@example.com"
-          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
         />
       </div>
 
@@ -160,8 +186,9 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
           <input
             type="date"
             value={dob}
+            disabled={isSubmitting}
             onChange={(e) => setDob(e.target.value)}
-            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
           />
         </div>
         <div>
@@ -171,9 +198,10 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
           <input
             type="text"
             value={birthPlace}
+            disabled={isSubmitting}
             onChange={(e) => setBirthPlace(e.target.value)}
             placeholder="E.g. Delhi, India"
-            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
           />
         </div>
       </div>
@@ -186,8 +214,9 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
           </label>
           <select
             value={zodiacSign}
+            disabled={isSubmitting}
             onChange={(e) => setZodiacSign(e.target.value)}
-            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
           >
             <option value="">Select Zodiac Sign</option>
             {ZODIAC_SIGNS.map((sign) => (
@@ -204,9 +233,10 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
           <input
             type="text"
             value={occupation}
+            disabled={isSubmitting}
             onChange={(e) => setOccupation(e.target.value)}
             placeholder="E.g. Software Engineer"
-            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
+            className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 px-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all disabled:opacity-50"
           />
         </div>
       </div>
@@ -235,6 +265,7 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
           <input
             type="text"
             value={tagInput}
+            disabled={isSubmitting}
             onChange={(e) => setTagInput(e.target.value)}
             onKeyDown={handleAddTag}
             placeholder={tags.length === 0 ? "Type a tag and press Enter..." : "Add tag..."}
@@ -250,10 +281,11 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
         </label>
         <textarea
           value={notes}
+          disabled={isSubmitting}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Enter consultation summaries or special requests..."
           rows={4}
-          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] p-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all resize-none"
+          className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] p-3 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all resize-none disabled:opacity-50"
         />
       </div>
 
@@ -262,14 +294,17 @@ export default function ClientForm({ initialData, isEdit = false }: ClientFormPr
         <button
           type="button"
           onClick={() => router.back()}
-          className="text-[--text-secondary] hover:text-[--text-primary] hover:bg-[--bg-elevated] text-[13px] font-medium h-9 px-4 rounded-[--radius-sm] transition-all cursor-pointer"
+          disabled={isSubmitting}
+          className="text-[--text-secondary] hover:text-[--text-primary] hover:bg-[--bg-elevated] text-[13px] font-medium h-9 px-4 rounded-[--radius-sm] transition-all cursor-pointer disabled:opacity-50"
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="bg-[--accent-primary] hover:bg-[--accent-primary-hover] text-white h-9 px-5 text-[13px] font-medium rounded-[--radius-sm] transition-all focus-visible:ring-2 focus-visible:ring-[--accent-glow] focus-visible:outline-none cursor-pointer"
+          disabled={isSubmitting}
+          className="bg-[--accent-primary] hover:bg-[--accent-primary-hover] text-white h-9 px-5 text-[13px] font-medium rounded-[--radius-sm] transition-all flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-[--accent-glow] focus-visible:outline-none cursor-pointer disabled:opacity-50"
         >
+          {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
           {isEdit ? 'Save Changes' : 'Save Client'}
         </button>
       </div>
