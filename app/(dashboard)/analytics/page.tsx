@@ -4,39 +4,62 @@ import React, { useState, useEffect } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/dashboard/StatCard';
-import { CONSULTATION_TYPES } from '@/lib/constants';
+import { ZODIAC_SIGNS, CONSULTATION_TYPES } from '@/lib/constants';
+import { Loader2 } from 'lucide-react';
 
 export default function AnalyticsPage() {
   const [isMounted, setIsMounted] = useState(false);
+  const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setIsMounted(true);
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok) throw new Error('Failed to fetch analytics stats');
+        const data = await res.json();
+        setStats(data);
+      } catch (err) {
+        console.error('Failed to load stats:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadStats();
   }, []);
 
-  // Mock data for initial visual layout commit
-  const stats = {
-    totalClients: 12,
-    allTimeConsultations: 43,
-    allTimeRevenue: 58500,
-    upcomingSessions: 4,
-  };
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-24 text-[14px] text-[--text-secondary] font-mono">
+        <Loader2 className="w-5 h-5 animate-spin mr-2 text-[--accent-primary]" /> Loading analytics dashboard...
+      </div>
+    );
+  }
 
-  const revenueData = [
-    { month: 'Jan', amount: 5000 },
-    { month: 'Feb', amount: 8500 },
-    { month: 'Mar', amount: 12000 },
-    { month: 'Apr', amount: 9500 },
-    { month: 'May', amount: 11000 },
-    { month: 'Jun', amount: 12500 },
-  ];
+  // Map type data labels
+  const mappedTypeData = (stats?.consultationsByType || []).map((item: any) => {
+    const match = CONSULTATION_TYPES.find((t) => t.value === item.type);
+    return {
+      name: item.type,
+      label: match ? match.label : item.type,
+      count: item.count,
+    };
+  });
 
-  const typeData = [
-    { name: 'birth-chart', label: 'Birth Chart', count: 18 },
-    { name: 'yearly', label: 'Yearly Reading', count: 10 },
-    { name: 'muhurta', label: 'Muhurta', count: 6 },
-    { name: 'prashna', label: 'Prashna', count: 4 },
-    { name: 'remedial', label: 'Remedial', count: 5 },
-  ];
+  // Map zodiac data signs
+  const sortedZodiacData = (stats?.clientsByZodiac || [])
+    .map((item: any) => {
+      const match = ZODIAC_SIGNS.find((z) => z.name.toLowerCase() === item.zodiac.toLowerCase());
+      return {
+        name: item.zodiac,
+        symbol: match ? match.symbol : '✨',
+        count: item.count,
+      };
+    })
+    .sort((a: any, b: any) => b.count - a.count);
+
+  const maxZodiacCount = Math.max(...sortedZodiacData.map((z: any) => z.count), 1);
 
   return (
     <div className="flex flex-col">
@@ -48,25 +71,25 @@ export default function AnalyticsPage() {
       {/* Row 1: Stat Cards (All-time totals) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
-          label="Total Clients (All Time)"
-          value={stats.totalClients}
-          delta={{ value: '+2', isPositive: true, text: 'vs last month' }}
+          label="Total Clients"
+          value={stats?.totalClients || 0}
+          delta={{ value: `+${stats?.totalClientsThisMonth || 0}`, isPositive: true, text: 'this month' }}
         />
         <StatCard
           label="All-Time Consultations"
-          value={stats.allTimeConsultations}
-          delta={{ value: '+12%', isPositive: true, text: 'vs last month' }}
+          value={stats?.allTimeConsultations || 0}
+          delta={{ value: 'Active', isPositive: true, text: 'total sessions logged' }}
         />
         <StatCard
           label="All-Time Revenue"
-          value={`₹${stats.allTimeRevenue.toLocaleString('en-IN')}`}
-          delta={{ value: '+18%', isPositive: true, text: 'vs last month' }}
+          value={`₹${(stats?.allTimeRevenue || 0).toLocaleString('en-IN')}`}
+          delta={{ value: 'Paid', isPositive: true, text: 'completed consultations' }}
           highlightAmber={true}
         />
         <StatCard
           label="Upcoming Sessions"
-          value={stats.upcomingSessions}
-          delta={{ value: 'Scheduled', isPositive: true, text: 'pending completion' }}
+          value={stats?.upcomingNext7Days || 0}
+          delta={{ value: 'Scheduled', isPositive: true, text: 'next 7 days' }}
         />
       </div>
 
@@ -79,7 +102,7 @@ export default function AnalyticsPage() {
               Revenue Over Time
             </h3>
             <span className="text-[11px] text-[--text-muted]">
-              Monthly breakdown of consultation earnings (INR)
+              Monthly breakdown of completed consultation earnings (INR)
             </span>
           </div>
           <div className="h-[300px] w-full">
@@ -89,7 +112,7 @@ export default function AnalyticsPage() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+                <AreaChart data={stats?.revenueByMonth || []} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#8B6FF5" stopOpacity={0.2} />
@@ -153,7 +176,7 @@ export default function AnalyticsPage() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={typeData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                <BarChart data={mappedTypeData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
                   <XAxis
                     dataKey="label"
@@ -204,44 +227,39 @@ export default function AnalyticsPage() {
           </span>
         </div>
 
-        <div className="space-y-4 max-w-3xl">
-          {[
-            { name: 'Aries', symbol: '♈', count: 12 },
-            { name: 'Taurus', symbol: '♉', count: 9 },
-            { name: 'Leo', symbol: '♌', count: 8 },
-            { name: 'Gemini', symbol: '♊', count: 6 },
-            { name: 'Virgo', symbol: '♍', count: 4 },
-            { name: 'Scorpio', symbol: '♏', count: 3 },
-            { name: 'Libra', symbol: '♎', count: 1 },
-          ].map((item, idx, arr) => {
-            const maxVal = Math.max(...arr.map((z) => z.count), 1);
-            const percent = (item.count / maxVal) * 100;
-            return (
-              <div key={item.name} className="flex items-center gap-4 text-[13px]">
-                {/* Sign Label */}
-                <span className="w-24 font-medium text-[--text-primary] flex items-center gap-2 select-none shrink-0">
-                  <span className="text-[15px] text-[--accent-amber] font-mono leading-none">
-                    {item.symbol}
+        {sortedZodiacData.length === 0 ? (
+          <div className="text-[13px] text-[--text-muted] py-4">No zodiac sign data available.</div>
+        ) : (
+          <div className="space-y-4 max-w-3xl">
+            {sortedZodiacData.map((item: any) => {
+              const percent = (item.count / maxZodiacCount) * 100;
+              return (
+                <div key={item.name} className="flex items-center gap-4 text-[13px]">
+                  {/* Sign Label */}
+                  <span className="w-24 font-medium text-[--text-primary] flex items-center gap-2 select-none shrink-0">
+                    <span className="text-[15px] text-[--accent-amber] font-mono leading-none">
+                      {item.symbol}
+                    </span>
+                    <span>{item.name}</span>
                   </span>
-                  <span>{item.name}</span>
-                </span>
-                
-                {/* Progress bar track */}
-                <div className="flex-1 h-2.5 bg-[--bg-overlay] rounded-[--radius-sm] overflow-hidden border border-[--border-subtle] relative">
-                  <div
-                    className="h-full bg-gradient-to-r from-[--accent-primary] to-[#a085ff] rounded-[--radius-sm] transition-all duration-1000 ease-out"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
+                  
+                  {/* Progress bar track */}
+                  <div className="flex-1 h-2.5 bg-[--bg-overlay] rounded-[--radius-sm] overflow-hidden border border-[--border-subtle] relative">
+                    <div
+                      className="h-full bg-gradient-to-r from-[--accent-primary] to-[#a085ff] rounded-[--radius-sm] transition-all duration-1000 ease-out"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
 
-                {/* Session count */}
-                <span className="w-24 text-right font-mono text-[--text-secondary] shrink-0 text-[12px]">
-                  <span className="text-[--text-primary] font-semibold">{item.count}</span> sessions
-                </span>
-              </div>
-            );
-          })}
-        </div>
+                  {/* Session count */}
+                  <span className="w-24 text-right font-mono text-[--text-secondary] shrink-0 text-[12px]">
+                    <span className="text-[--text-primary] font-semibold">{item.count}</span> clients
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
