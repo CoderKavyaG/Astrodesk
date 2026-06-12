@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { Consultation } from '@/types';
-import { formatDateTime } from '@/lib/utils';
 import { CONSULTATION_TYPES } from '@/lib/constants';
 
 interface UpcomingConsultationsProps {
@@ -23,8 +22,34 @@ export default function UpcomingConsultations({ consultations, loading = false }
     return CONSULTATION_TYPES.find((t) => t.value === type)?.label || type;
   };
 
+  // Custom relative time formatting
+  const getRelativeTime = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const now = new Date();
+    
+    const dZero = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const nowZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    
+    const diffTime = dZero.getTime() - nowZero.getTime();
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+    const timeStr = d.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
+    if (diffDays === 0) return `Today, ${timeStr}`;
+    if (diffDays === 1) return `Tomorrow, ${timeStr}`;
+    if (diffDays > 1 && diffDays < 7) return `In ${diffDays} days, ${timeStr}`;
+    
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + `, ${timeStr}`;
+  };
+
+  // Filter scheduled sessions in the future and sort by date ascending
   const upcoming = consultations
-    .filter((session) => session.status === 'scheduled')
+    .filter((session) => session.status === 'scheduled' && new Date(session.scheduledAt) >= new Date())
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
     .slice(0, 5);
 
   return (
@@ -34,7 +59,7 @@ export default function UpcomingConsultations({ consultations, loading = false }
           Upcoming Consultations
         </h2>
         <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-[4px] bg-[rgba(139,111,245,0.12)] text-[--accent-primary]">
-          {upcoming.length} Next
+          {upcoming.length} Scheduled
         </span>
       </div>
 
@@ -51,15 +76,17 @@ export default function UpcomingConsultations({ consultations, loading = false }
           upcoming.map((session) => {
             const clientName = session.client ? session.client.name : 'Unknown Client';
             const initials = getInitials(clientName);
+            // Handle relations correctly (V1/V2 shapes)
+            const astrologerName = (session as any).astrologer?.name || 'Unassigned';
 
             return (
               <div
                 key={session.id}
-                className="flex items-center justify-between p-2 rounded-[--radius-sm] border border-transparent hover:border-[--border-subtle] hover:bg-[--bg-elevated] transition-all"
+                className="flex items-center justify-between p-3 rounded-[--radius-sm] border border-[--border-subtle] border-l-2 border-l-[--accent-primary] bg-[--bg-overlay] hover:bg-[--bg-elevated] transition-all"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   {/* 32px Avatar circle */}
-                  <div className="w-8 h-8 rounded-full bg-[--bg-overlay] flex items-center justify-center border border-[--border-subtle] shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[--bg-surface] border border-[--border-subtle] flex items-center justify-center shrink-0">
                     <span className="text-[12px] font-semibold text-[--accent-primary]">
                       {initials}
                     </span>
@@ -72,13 +99,16 @@ export default function UpcomingConsultations({ consultations, loading = false }
                     >
                       {clientName}
                     </Link>
-                    <span className="text-[11px] text-[--text-muted] font-mono">
-                      {formatDateTime(session.scheduledAt)}
+                    <span className="text-[12px] text-[--text-secondary] mt-0.5 font-mono">
+                      {getRelativeTime(session.scheduledAt as string)}
+                    </span>
+                    <span className="text-[11px] text-[--text-muted] mt-0.5 truncate">
+                      with {astrologerName}
                     </span>
                   </div>
                 </div>
 
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-[--bg-overlay] text-[--text-secondary] border border-[--border-subtle]">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-[--bg-surface] text-[--text-secondary] border border-[--border-subtle] shrink-0 ml-2">
                   {getLabel(session.type)}
                 </span>
               </div>
