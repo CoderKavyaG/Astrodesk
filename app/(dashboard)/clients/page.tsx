@@ -151,12 +151,15 @@ export default function ClientList() {
                     });
                     
                     let maxCount = 0;
-                    Object.values(counts).forEach((val) => {
-                      if (val.count > maxCount) {
-                        maxCount = val.count;
-                        assignedAstroName = val.name;
+                    for (const key in counts) {
+                      if (Object.prototype.hasOwnProperty.call(counts, key)) {
+                        const val = counts[key];
+                        if (val.count > maxCount) {
+                          maxCount = val.count;
+                          assignedAstroName = val.name;
+                        }
                       }
-                    });
+                    }
                   }
 
                   const firstAstroName = assignedAstroName ? assignedAstroName.split(' ')[0] : '';
