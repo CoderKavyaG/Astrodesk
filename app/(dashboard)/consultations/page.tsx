@@ -6,35 +6,43 @@ import { useRouter } from 'next/navigation';
 import { Check, Minus, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Badge from '@/components/ui/Badge';
-import { Consultation } from '@/types';
+import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
+import { Consultation, Astrologer } from '@/types';
 import { CONSULTATION_TYPES } from '@/lib/constants';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
 
 export default function ConsultationsLog() {
   const router = useRouter();
   const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [astrologers, setAstrologers] = useState<Astrologer[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
+  const [selectedAstrologerId, setSelectedAstrologerId] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
   useEffect(() => {
-    async function loadConsultations() {
+    async function loadData() {
       try {
-        const res = await fetch('/api/consultations');
-        if (!res.ok) throw new Error('Failed to fetch consultations');
-        const data = await res.json();
-        setConsultations(data);
+        const [consRes, astrosRes] = await Promise.all([
+          fetch('/api/consultations'),
+          fetch('/api/astrologers'),
+        ]);
+        if (!consRes.ok || !astrosRes.ok) throw new Error('Failed to fetch consultations data');
+        const consData = await consRes.json();
+        const astrosData = await astrosRes.json();
+        setConsultations(consData);
+        setAstrologers(astrosData);
       } catch (err) {
-        console.error('Failed to load consultations:', err);
+        console.error('Failed to load consultations log data:', err);
       } finally {
         setLoading(false);
       }
     }
-    loadConsultations();
+    loadData();
   }, []);
 
   const getLabel = (type: string) => {
@@ -49,6 +57,10 @@ export default function ConsultationsLog() {
     }
     // Type filter
     if (selectedType !== 'all' && session.type !== selectedType) {
+      return false;
+    }
+    // Astrologer filter
+    if (selectedAstrologerId !== 'all' && session.astrologerId !== selectedAstrologerId) {
       return false;
     }
     // Date range filters
@@ -109,6 +121,25 @@ export default function ConsultationsLog() {
             </select>
           </div>
 
+          {/* Astrologer dropdown */}
+          <div className="flex items-center gap-2">
+            <span className="text-[--text-muted] font-medium select-none uppercase text-[10px] tracking-wider">
+              Astrologer
+            </span>
+            <select
+              value={selectedAstrologerId}
+              onChange={(e) => setSelectedAstrologerId(e.target.value)}
+              className="bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[13px] h-8 px-2 text-[--text-primary] focus:outline-none focus:border-[--accent-primary]"
+            >
+              <option value="all">All Astrologers</option>
+              {astrologers.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Start Date */}
           <div className="flex items-center gap-2">
             <span className="text-[--text-muted] font-medium select-none uppercase text-[10px] tracking-wider">
@@ -136,11 +167,12 @@ export default function ConsultationsLog() {
           </div>
 
           {/* Reset Filters */}
-          {(selectedStatus !== 'all' || selectedType !== 'all' || startDate || endDate) && (
+          {(selectedStatus !== 'all' || selectedType !== 'all' || selectedAstrologerId !== 'all' || startDate || endDate) && (
             <button
               onClick={() => {
                 setSelectedStatus('all');
                 setSelectedType('all');
+                setSelectedAstrologerId('all');
                 setStartDate('');
                 setEndDate('');
               }}
@@ -169,6 +201,7 @@ export default function ConsultationsLog() {
                 <tr className="border-b border-[--border-subtle] h-10 text-[11px] font-medium uppercase tracking-[0.08em] text-[--text-secondary] px-6 select-none bg-[--bg-surface]">
                   <th className="pl-6 font-medium">Client</th>
                   <th className="font-medium">Type</th>
+                  <th className="font-medium">Astrologer</th>
                   <th className="font-medium">Scheduled Date</th>
                   <th className="font-medium text-center">Duration</th>
                   <th className="font-medium">Status</th>
@@ -206,6 +239,20 @@ export default function ConsultationsLog() {
                         <span className="px-2 py-0.5 rounded-[4px] bg-[--bg-overlay] border border-[--border-subtle] text-[11px] text-[--text-secondary]">
                           {getLabel(session.type)}
                         </span>
+                      </td>
+
+                      {/* Astrologer */}
+                      <td>
+                        {session.astrologer ? (
+                          <div className="flex items-center gap-1.5">
+                            <AstrologerAvatar name={session.astrologer.name} size={20} />
+                            <span className="text-[--text-primary] font-medium">
+                              {session.astrologer.name.split(' ')[0]}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[--text-muted] font-mono">—</span>
+                        )}
                       </td>
 
                       {/* Scheduled Date */}

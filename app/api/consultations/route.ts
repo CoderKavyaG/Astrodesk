@@ -7,12 +7,14 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || '';
     const type = searchParams.get('type') || '';
     const clientId = searchParams.get('clientId') || '';
+    const astrologerId = searchParams.get('astrologerId') || '';
 
     const consultations = await db.consultation.findMany({
       where: {
         status: status && status !== 'all' ? status : undefined,
         type: type && type !== 'all' ? type : undefined,
         clientId: clientId ? clientId : undefined,
+        astrologerId: astrologerId && astrologerId !== 'all' ? astrologerId : undefined,
       },
       include: {
         client: {
@@ -22,6 +24,13 @@ export async function GET(request: NextRequest) {
             email: true,
             phone: true,
             zodiacSign: true,
+          },
+        },
+        astrologer: {
+          select: {
+            id: true,
+            name: true,
+            specialization: true,
           },
         },
       },
@@ -40,7 +49,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { clientId, type, scheduledAt, durationMinutes, amount, paid, sessionNotes, remedies, followUpDate } = body;
+    const { clientId, astrologerId, type, scheduledAt, durationMinutes, amount, paid, sessionNotes, remedies, followUpDate } = body;
 
     if (!clientId || !type || !scheduledAt) {
       return NextResponse.json({ error: 'clientId, type, and scheduledAt are required fields' }, { status: 400 });
@@ -49,6 +58,7 @@ export async function POST(request: NextRequest) {
     const consultation = await db.consultation.create({
       data: {
         clientId,
+        astrologerId: astrologerId || null,
         type,
         scheduledAt: new Date(scheduledAt),
         durationMinutes: durationMinutes !== undefined ? Number(durationMinutes) : 60,
@@ -60,6 +70,12 @@ export async function POST(request: NextRequest) {
       },
       include: {
         client: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        astrologer: {
           select: {
             id: true,
             name: true,
