@@ -268,6 +268,7 @@ export async function GET(request: NextRequest) {
     });
     const unpaidSessions = unpaidSessionsRaw.map((s) => ({
       consultationId: s.id,
+      clientId: s.clientId,
       clientName: s.client.name,
       type: s.type,
       amount: s.amount,
@@ -296,6 +297,7 @@ export async function GET(request: NextRequest) {
     });
     const recentCancellations = recentCancellationsRaw.map((s) => ({
       consultationId: s.id,
+      clientId: s.clientId,
       clientName: s.client.name,
       type: s.type,
       scheduledAt: s.scheduledAt,

@@ -5,6 +5,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/dashboard/StatCard';
 import RecentConsultations from '@/components/dashboard/RecentConsultations';
 import UpcomingConsultations from '@/components/dashboard/UpcomingConsultations';
+import ActionCenter from '@/components/dashboard/ActionCenter';
 import { Consultation } from '@/types';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -15,21 +16,22 @@ export default function DashboardOverview() {
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadDashboardData() {
-      try {
-        const [statsRes, consultationsRes] = await Promise.all([
-          fetch('/api/stats').then((res) => res.json()),
-          fetch('/api/consultations').then((res) => res.json()),
-        ]);
-        setStats(statsRes);
-        setConsultations(consultationsRes);
-      } catch (error) {
-        console.error('Error loading dashboard data:', error);
-      } finally {
-        setLoading(false);
-      }
+  async function loadDashboardData() {
+    try {
+      const [statsRes, consultationsRes] = await Promise.all([
+        fetch('/api/stats').then((res) => res.json()),
+        fetch('/api/consultations').then((res) => res.json()),
+      ]);
+      setStats(statsRes);
+      setConsultations(consultationsRes);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+    } finally {
+      setLoading(false);
     }
+  }
+
+  useEffect(() => {
     loadDashboardData();
   }, []);
 
@@ -108,7 +110,7 @@ export default function DashboardOverview() {
       </div>
 
       {/* Row 2 - Recent & Upcoming Consultations */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8">
         <div className="lg:col-span-3 h-[420px]">
           <RecentConsultations consultations={consultations} loading={loading} />
         </div>
@@ -116,6 +118,9 @@ export default function DashboardOverview() {
           <UpcomingConsultations consultations={consultations} loading={loading} />
         </div>
       </div>
+
+      {/* Row 3 - Action Required (Action Center) */}
+      <ActionCenter actionItems={stats?.actionItems || null} loading={loading} onRefresh={loadDashboardData} />
     </div>
   );
 }
