@@ -21,9 +21,10 @@
     --success: #4CAF7D;
     --warning: #E8A838;
     --error: #E05555;
-    --font-display: 'Inter', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: var(--font-sans), sans-serif;
+    --font-body: var(--font-sans), sans-serif;
+    --font-mono: var(--font-mono), monospace;
+
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
