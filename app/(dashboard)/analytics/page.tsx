@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import React, { useState, useEffect, useMemo } from 'react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/dashboard/StatCard';
-import { ZODIAC_SIGNS, CONSULTATION_TYPES } from '@/lib/constants';
+import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
+import { CONSULTATION_TYPES } from '@/lib/constants';
 import { Loader2 } from 'lucide-react';
+import { formatCurrency, getAstrologerColor } from '@/lib/utils';
 
 export default function AnalyticsPage() {
   const [isMounted, setIsMounted] = useState(false);
@@ -29,6 +31,58 @@ export default function AnalyticsPage() {
     loadStats();
   }, []);
 
+  // Map type data labels
+  const mappedTypeData = useMemo(() => {
+    return (stats?.consultationsByType || []).map((item: any) => {
+      const match = CONSULTATION_TYPES.find((t) => t.value === item.type);
+      return {
+        name: item.type,
+        label: match ? match.label : item.type,
+        count: item.count,
+      };
+    });
+  }, [stats]);
+
+  // Transform monthly revenue data for StackedAreaChart
+  const stackedRevenueData = useMemo(() => {
+    if (!stats?.astrologerLeaderboard || stats.astrologerLeaderboard.length === 0) return [];
+    
+    // Find all months listed from the first astrologer
+    const months = stats.astrologerLeaderboard[0]?.monthlyRevenue.map((r: any) => r.month) || [];
+    
+    return months.map((month: string) => {
+      const row: any = { month };
+      stats.astrologerLeaderboard.forEach((astro: any) => {
+        const monthData = astro.monthlyRevenue.find((r: any) => r.month === month);
+        row[astro.name] = monthData ? monthData.revenue : 0;
+      });
+      return row;
+    });
+  }, [stats]);
+
+  const getAstroColor = (name: string) => {
+    if (name.includes('Ramesh')) return '#8B6FF5';
+    if (name.includes('Kavya')) return '#4CAF7D';
+    if (name.includes('Sunita')) return '#D4A853';
+    return getAstrologerColor(name);
+  };
+
+  const renderCompletionBar = (rate: number) => {
+    const filledChars = Math.round(rate / 10);
+    const emptyChars = 10 - filledChars;
+    const barStr = '█'.repeat(filledChars) + '░'.repeat(emptyChars);
+    return (
+      <div className="flex items-center gap-2 font-mono text-[12px]">
+        <span className="text-[--accent-primary] tracking-tight">{barStr}</span>
+        <span className="text-[--text-primary] font-medium">{rate}%</span>
+      </div>
+    );
+  };
+
+  const getLabel = (type: string) => {
+    return CONSULTATION_TYPES.find((t) => t.value === type)?.label || type;
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-24 text-[14px] text-[--text-secondary] font-mono">
@@ -37,29 +91,8 @@ export default function AnalyticsPage() {
     );
   }
 
-  // Map type data labels
-  const mappedTypeData = (stats?.consultationsByType || []).map((item: any) => {
-    const match = CONSULTATION_TYPES.find((t) => t.value === item.type);
-    return {
-      name: item.type,
-      label: match ? match.label : item.type,
-      count: item.count,
-    };
-  });
-
-  // Map zodiac data signs
-  const sortedZodiacData = (stats?.clientsByZodiac || [])
-    .map((item: any) => {
-      const match = ZODIAC_SIGNS.find((z) => z.name.toLowerCase() === item.zodiac.toLowerCase());
-      return {
-        name: item.zodiac,
-        symbol: match ? match.symbol : '✨',
-        count: item.count,
-      };
-    })
-    .sort((a: any, b: any) => b.count - a.count);
-
-  const maxZodiacCount = Math.max(...sortedZodiacData.map((z: any) => z.count), 1);
+  // Active astrologers list from leaderboard
+  const astrologersList = stats?.astrologerLeaderboard || [];
 
   return (
     <div className="flex flex-col">
@@ -216,50 +249,153 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Row 3: Consultations by Zodiac Sign (Custom pure Tailwind progress bars) */}
-      <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-5">
+      {/* Row 3: Astrologer Performance Table */}
+      <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-5 mb-8">
         <div className="mb-6">
           <h3 className="text-[14px] font-semibold text-[--text-primary] tracking-tight">
-            Consultations by Zodiac Sign
+            Astrologer Performance
           </h3>
           <span className="text-[11px] text-[--text-muted]">
-            Ranked distribution of client consulting volume by astrological sign
+            Revenue and session breakdown by practitioner
           </span>
         </div>
 
-        {sortedZodiacData.length === 0 ? (
-          <div className="text-[13px] text-[--text-muted] py-4">No zodiac sign data available.</div>
-        ) : (
-          <div className="space-y-4 max-w-3xl">
-            {sortedZodiacData.map((item: any) => {
-              const percent = (item.count / maxZodiacCount) * 100;
-              return (
-                <div key={item.name} className="flex items-center gap-4 text-[13px]">
-                  {/* Sign Label */}
-                  <span className="w-24 font-medium text-[--text-primary] flex items-center gap-2 select-none shrink-0">
-                    <span className="text-[15px] text-[--accent-amber] font-mono leading-none">
-                      {item.symbol}
-                    </span>
-                    <span>{item.name}</span>
-                  </span>
-                  
-                  {/* Progress bar track */}
-                  <div className="flex-1 h-2.5 bg-[--bg-overlay] rounded-[--radius-sm] overflow-hidden border border-[--border-subtle] relative">
-                    <div
-                      className="h-full bg-gradient-to-r from-[--accent-primary] to-[#a085ff] rounded-[--radius-sm] transition-all duration-1000 ease-out"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[--border-subtle] h-10 text-[11px] font-medium uppercase tracking-[0.08em] text-[--text-secondary] bg-[--bg-surface]">
+                <th className="pl-4 font-medium">Astrologer</th>
+                <th className="font-medium text-center">Sessions</th>
+                <th className="font-medium text-right">Revenue</th>
+                <th className="font-medium text-right">Avg per Session</th>
+                <th className="font-medium pl-6">Completion Rate</th>
+                <th className="pr-4 font-medium text-right">Top Client Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              {astrologersList.map((astro: any, idx: number) => {
+                const isTop = idx === 0; // The list is sorted by totalRevenue descending
+                return (
+                  <tr
+                    key={astro.id}
+                    className={`border-b border-[--border-subtle] h-14 text-[13px] hover:bg-[--bg-elevated] transition-colors ${
+                      isTop ? 'border-l-2 border-l-[--accent-amber]' : ''
+                    }`}
+                  >
+                    {/* Astrologer Identity */}
+                    <td className="pl-4">
+                      <div className="flex items-center gap-3">
+                        <AstrologerAvatar name={astro.name} size={32} />
+                        <div>
+                          <div className="font-semibold text-[--text-primary]">{astro.name}</div>
+                          <span className="inline-block px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium bg-[--bg-overlay] border border-[--border-subtle] text-[--text-secondary] mt-0.5">
+                            {astro.specialization}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
 
-                  {/* Session count */}
-                  <span className="w-24 text-right font-mono text-[--text-secondary] shrink-0 text-[12px]">
-                    <span className="text-[--text-primary] font-semibold">{item.count}</span> clients
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                    {/* Sessions Count */}
+                    <td className="text-center font-bold font-mono text-[--text-primary]">
+                      {astro.totalSessions}
+                    </td>
+
+                    {/* Revenue */}
+                    <td className="text-right font-semibold font-mono text-[--accent-primary]">
+                      {formatCurrency(astro.totalRevenue)}
+                    </td>
+
+                    {/* Avg per Session */}
+                    <td className="text-right font-mono text-[--text-muted]">
+                      {formatCurrency(astro.avgPerSession)}
+                    </td>
+
+                    {/* Completion Rate */}
+                    <td className="pl-6">
+                      {renderCompletionBar(astro.completionRate)}
+                    </td>
+
+                    {/* Top Client Type */}
+                    <td className="pr-4 text-right">
+                      {astro.topConsultationType !== '—' ? (
+                        <span className="px-2 py-0.5 rounded-[4px] bg-[--bg-overlay] border border-[--border-subtle] text-[11px] text-[--text-secondary]">
+                          {getLabel(astro.topConsultationType)}
+                        </span>
+                      ) : (
+                        <span className="text-[--text-muted] font-mono">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Row 4: Monthly Revenue by Astrologer Stacked Area Chart */}
+      <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-5">
+        <div className="mb-6">
+          <h3 className="text-[14px] font-semibold text-[--text-primary] tracking-tight">
+            Monthly Revenue by Astrologer
+          </h3>
+          <span className="text-[11px] text-[--text-muted]">
+            Multi-practitioner revenue breakdown over the last 6 months (INR)
+          </span>
+        </div>
+
+        <div className="h-[350px] w-full">
+          {!isMounted || stackedRevenueData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-[12px] text-[--text-muted] font-mono">
+              Loading Stacked Chart...
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={stackedRevenueData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
+                <XAxis
+                  dataKey="month"
+                  stroke="var(--text-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="var(--text-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `₹${v}`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-overlay)',
+                    borderColor: 'var(--border-subtle)',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--text-primary)' }}
+                  labelStyle={{ color: 'var(--text-secondary)' }}
+                  formatter={(value: any) => [`₹${value.toLocaleString('en-IN')}`, 'Revenue']}
+                />
+                <Legend iconSize={10} wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                
+                {stats.astrologerLeaderboard.map((astro: any) => (
+                  <Area
+                    key={astro.id}
+                    type="monotone"
+                    dataKey={astro.name}
+                    stackId="1"
+                    stroke={getAstroColor(astro.name)}
+                    fill={getAstroColor(astro.name)}
+                    fillOpacity={0.4}
+                    strokeWidth={1.5}
+                  />
+                ))}
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </div>
       </div>
     </div>
   );
