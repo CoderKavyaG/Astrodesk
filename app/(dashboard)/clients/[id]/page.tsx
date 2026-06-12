@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, Calendar, Mail, Phone, MapPin, Briefcase, Plus, ExternalLink, CalendarDays, Clock, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Badge from '@/components/ui/Badge';
+import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
 import { Client, Consultation } from '@/types';
 import { ZODIAC_SIGNS, CONSULTATION_TYPES } from '@/lib/constants';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
@@ -51,6 +52,12 @@ function TimelineItem({ session }: { session: Consultation }) {
             {getLabel(session.type)}
           </h4>
           <div className="flex items-center gap-2">
+            {session.astrologer && (
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[--bg-overlay] border border-[--border-subtle] text-[11px] text-[--text-primary]">
+                <AstrologerAvatar name={session.astrologer.name} size={20} />
+                <span>{session.astrologer.name.split(' ')[0]}</span>
+              </div>
+            )}
             <Badge variant={session.status as any}>{session.status}</Badge>
             {session.paid ? (
               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[rgba(76,175,125,0.12)] text-[#4CAF7D]">
@@ -157,6 +164,15 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
     loadClientDetails();
   }, [params.id]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get('addConsultation') === 'true') {
+        setIsDrawerOpen(true);
+      }
+    }
+  }, []);
+
   const handleAddConsultation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newScheduledAt) {
@@ -243,6 +259,36 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
   const zodiac = getZodiacDetails(client.zodiacSign);
   const history = client.consultations || [];
 
+  // Calculate LTV
+  const ltv = history
+    ? history
+        .filter((c) => c.paid)
+        .reduce((sum, c) => sum + (c.amount || 0), 0)
+    : 0;
+
+  // Find Assigned Astrologer (one with most consultations)
+  let assignedAstrologer: { name: string; specialization: string } | null = null;
+  if (history && history.length > 0) {
+    const counts: Record<string, { count: number; name: string; specialization: string }> = {};
+    history.forEach((c) => {
+      if (c.astrologer) {
+        const id = c.astrologer.id;
+        if (!counts[id]) {
+          counts[id] = { count: 0, name: c.astrologer.name, specialization: c.astrologer.specialization };
+        }
+        counts[id].count += 1;
+      }
+    });
+
+    let maxCount = 0;
+    Object.values(counts).forEach((val) => {
+      if (val.count > maxCount) {
+        maxCount = val.count;
+        assignedAstrologer = { name: val.name, specialization: val.specialization };
+      }
+    });
+  }
+
   return (
     <div className="flex flex-col relative min-h-full">
       {/* Back link */}
@@ -318,6 +364,33 @@ export default function ClientDetail({ params }: { params: { id: string } }) {
               <span className="text-[--text-secondary] select-none">Occupation</span>
               <span className="text-[--text-primary]">{client.occupation || '—'}</span>
             </div>
+
+            <div className="flex justify-between items-center py-1.5 border-b border-[--border-subtle] last:border-0">
+              <span className="text-[--text-secondary] select-none font-medium text-[--text-primary]">Lifetime Value</span>
+              <span className="font-semibold text-[--accent-amber] font-mono">{formatCurrency(ltv)}</span>
+            </div>
+          </div>
+
+          {/* Assigned Astrologer Section */}
+          <div className="mt-6 pt-5 border-t border-[--border-subtle]">
+            <span className="text-[10px] font-semibold tracking-wider text-[--text-secondary] uppercase block mb-3 select-none">
+              Assigned Astrologer
+            </span>
+            {assignedAstrologer ? (
+              <div className="flex items-center gap-3 bg-[--bg-overlay] p-3 rounded-[--radius-sm] border border-[--border-subtle]">
+                <AstrologerAvatar name={assignedAstrologer.name} size={32} />
+                <div>
+                  <div className="text-[13px] font-semibold text-[--text-primary]">
+                    {assignedAstrologer.name}
+                  </div>
+                  <span className="inline-block px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium bg-[--bg-surface] border border-[--border-subtle] text-[--text-secondary] mt-0.5">
+                    {assignedAstrologer.specialization}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[12px] text-[--text-muted] italic">No consultations logged yet</p>
+            )}
           </div>
 
           {client.notes && (
