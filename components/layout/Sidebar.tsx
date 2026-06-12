@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, CalendarDays, BarChart2 } from 'lucide-react';
+import { LayoutDashboard, Users, UserCheck, CalendarDays, BarChart2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ConstellationBg from './ConstellationBg';
 
@@ -13,6 +13,7 @@ export default function Sidebar() {
   const navItems = [
     { name: 'Overview', href: '/', icon: LayoutDashboard },
     { name: 'Clients', href: '/clients', icon: Users },
+    { name: 'Astrologers', href: '/astrologers', icon: UserCheck },
     { name: 'Consultations', href: '/consultations', icon: CalendarDays },
     { name: 'Analytics', href: '/analytics', icon: BarChart2 },
   ];
@@ -25,16 +26,19 @@ export default function Sidebar() {
       <div>
         {/* Logo Section */}
         <div className="h-14 px-5 flex items-center gap-2.5 select-none z-10 relative">
-          <svg
-            className="w-6 h-6 text-[--accent-primary]"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            {/* Hexagon outline */}
+            <polygon points="10,1 18.66,5.5 18.66,14.5 10,19 1.34,14.5 1.34,5.5"
+              stroke="#8B6FF5" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+            {/* Center circle */}
+            <circle cx="10" cy="10" r="2" fill="#8B6FF5"/>
+            {/* 6 spokes from center to vertices */}
+            <line x1="10" y1="10" x2="10" y2="1" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="18.66" y2="5.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="18.66" y2="14.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="10" y2="19" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="1.34" y2="14.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="1.34" y2="5.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
           </svg>
           <span className="text-[15px] font-semibold tracking-tight text-[--text-primary]">
             AstroDesk
@@ -77,7 +81,7 @@ export default function Sidebar() {
       <div className="z-10 relative">
         <div className="border-t border-[--border-subtle] px-5 py-4 flex items-center">
           <span className="text-[11px] font-mono text-[--text-muted]">
-            AstroDesk v1.0
+            AstroDesk v2.0
           </span>
         </div>
       </div>
