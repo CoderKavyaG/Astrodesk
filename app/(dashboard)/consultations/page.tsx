@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Calendar, Filter, Check, Minus, Search, CalendarDays } from 'lucide-react';
+import { Check, Minus, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Badge from '@/components/ui/Badge';
 import { Consultation } from '@/types';
@@ -12,6 +12,8 @@ import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils';
 
 export default function ConsultationsLog() {
   const router = useRouter();
+  const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [loading, setLoading] = useState(true);
 
   // Filter States
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -19,96 +21,28 @@ export default function ConsultationsLog() {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
-  // Mock consultations representing database entries before API integration
-  const mockConsultations: Consultation[] = [
-    {
-      id: '1',
-      clientId: 'c1',
-      client: { id: 'c1', name: 'Aarav Sharma', email: 'aarav@example.com', phone: '+91 98765 43210', zodiacSign: 'Aries' },
-      type: 'birth-chart',
-      status: 'scheduled',
-      scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // Tomorrow
-      durationMinutes: 60,
-      amount: 1500,
-      paid: false,
-      sessionNotes: null,
-      remedies: null,
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '2',
-      clientId: 'c2',
-      client: { id: 'c2', name: 'Ishaan Patel', email: 'ishaan@example.com', phone: '+91 87654 32109', zodiacSign: 'Taurus' },
-      type: 'yearly',
-      status: 'completed',
-      scheduledAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 45,
-      amount: 2500,
-      paid: true,
-      sessionNotes: 'Detailed analysis of 10th house lord.',
-      remedies: 'Wear yellow sapphire on index finger.',
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '3',
-      clientId: 'c3',
-      client: { id: 'c3', name: 'Ananya Iyer', email: 'ananya@example.com', phone: '+91 76543 21098', zodiacSign: 'Gemini' },
-      type: 'muhurta',
-      status: 'scheduled',
-      scheduledAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 30,
-      amount: 1000,
-      paid: true,
-      sessionNotes: null,
-      remedies: null,
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '4',
-      clientId: 'c4',
-      client: { id: 'c4', name: 'Riya Sen', email: 'riya@example.com', phone: '+91 65432 10987', zodiacSign: 'Cancer' },
-      type: 'prashna',
-      status: 'cancelled',
-      scheduledAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 45,
-      amount: 800,
-      paid: false,
-      sessionNotes: null,
-      remedies: null,
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: '5',
-      clientId: 'c5',
-      client: { id: 'c5', name: 'Kabir Malhotra', email: 'kabir@example.com', phone: '+91 99887 76655', zodiacSign: 'Leo' },
-      type: 'remedial',
-      status: 'completed',
-      scheduledAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-      durationMinutes: 60,
-      amount: 3500,
-      paid: true,
-      sessionNotes: 'Rahu dasha remedies recommended.',
-      remedies: 'Donate black blanket to the needy.',
-      followUpDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ];
+  useEffect(() => {
+    async function loadConsultations() {
+      try {
+        const res = await fetch('/api/consultations');
+        if (!res.ok) throw new Error('Failed to fetch consultations');
+        const data = await res.json();
+        setConsultations(data);
+      } catch (err) {
+        console.error('Failed to load consultations:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadConsultations();
+  }, []);
 
   const getLabel = (type: string) => {
     return CONSULTATION_TYPES.find((t) => t.value === type)?.label || type;
   };
 
   // Filter computations
-  const filteredConsultations = mockConsultations.filter((session) => {
+  const filteredConsultations = consultations.filter((session) => {
     // Status filter
     if (selectedStatus !== 'all' && session.status !== selectedStatus) {
       return false;
@@ -132,7 +66,7 @@ export default function ConsultationsLog() {
     <div className="flex flex-col">
       <PageHeader
         title="Consultations"
-        description="View appointments, manage status states, and session payments."
+        description={loading ? 'Loading...' : `Manage and search consultations logged in your workspace`}
       />
 
       {/* Filter Row Section */}
@@ -219,7 +153,11 @@ export default function ConsultationsLog() {
       </div>
 
       {/* Consultations Table */}
-      {filteredConsultations.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center p-12 text-[14px] text-[--text-secondary] font-mono">
+          <Loader2 className="w-5 h-5 animate-spin mr-2 text-[--accent-primary]" /> Loading consultations list...
+        </div>
+      ) : filteredConsultations.length === 0 ? (
         <div className="bg-[--bg-surface] border border-[--border-subtle] rounded-[--radius-md] p-12 text-center text-[13px] text-[--text-muted]">
           No consultations matched your filters.
         </div>

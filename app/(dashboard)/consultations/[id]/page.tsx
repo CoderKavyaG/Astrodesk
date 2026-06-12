@@ -12,82 +12,117 @@ import { formatDateTime, formatCurrency } from '@/lib/utils';
 
 export default function ConsultationDetail({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const [session, setSession] = useState<Consultation | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Mock consultation details before API integration
-  const [session, setSession] = useState<Consultation>({
-    id: params.id,
-    clientId: 'c1',
-    client: {
-      id: 'c1',
-      name: 'Aarav Sharma',
-      email: 'aarav.sharma@example.com',
-      phone: '+91 98765 43210',
-      zodiacSign: 'Aries',
-    },
-    type: 'birth-chart',
-    status: 'scheduled',
-    scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    durationMinutes: 60,
-    amount: 1500,
-    paid: false,
-    sessionNotes: '',
-    remedies: '',
-    followUpDate: '',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-
-  const [notes, setNotes] = useState(session.sessionNotes || '');
-  const [remedies, setRemedies] = useState(session.remedies || '');
-  const [followUp, setFollowUp] = useState(session.followUpDate ? new Date(session.followUpDate).toISOString().split('T')[0] : '');
+  // Field states
+  const [notes, setNotes] = useState('');
+  const [remedies, setRemedies] = useState('');
+  const [followUp, setFollowUp] = useState('');
 
   // Saving states for visual feedback
   const [isSavingNotes, setIsSavingNotes] = useState(false);
   const [isSavingRemedies, setIsSavingRemedies] = useState(false);
   const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
 
+  useEffect(() => {
+    async function loadConsultation() {
+      try {
+        const res = await fetch(`/api/consultations/${params.id}`);
+        if (!res.ok) throw new Error('Consultation not found');
+        const data: Consultation = await res.json();
+        setSession(data);
+        setNotes(data.sessionNotes || '');
+        setRemedies(data.remedies || '');
+        setFollowUp(data.followUpDate ? new Date(data.followUpDate).toISOString().split('T')[0] : '');
+      } catch (err) {
+        console.error('Failed to load consultation:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadConsultation();
+  }, [params.id]);
+
   const getLabel = (type: string) => {
     return CONSULTATION_TYPES.find((t) => t.value === type)?.label || type;
   };
 
-  const markCompleted = () => {
-    setSession((prev) => ({ ...prev, status: 'completed' }));
-    alert('Consultation status updated to Completed!');
+  const updateSession = async (fields: Partial<Consultation>) => {
+    try {
+      const res = await fetch(`/api/consultations/${params.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(fields),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to update consultation details');
+      }
+
+      const updated = await res.json();
+      setSession(updated);
+      return updated;
+    } catch (err) {
+      console.error(err);
+      alert('Error updating consultation');
+    }
   };
 
-  const markPaid = () => {
-    setSession((prev) => ({ ...prev, paid: true }));
-    alert('Payment status updated to Paid!');
+  const markCompleted = async () => {
+    await updateSession({ status: 'completed' });
+    alert('Session marked as completed.');
+  };
+
+  const markPaid = async () => {
+    await updateSession({ paid: true });
+    alert('Session payment marked as paid.');
   };
 
   // Auto-save simulations on blur
-  const handleBlurNotes = () => {
-    if (notes === session.sessionNotes) return;
+  const handleBlurNotes = async () => {
+    if (!session || notes === (session.sessionNotes || '')) return;
     setIsSavingNotes(true);
-    setTimeout(() => {
-      setSession((prev) => ({ ...prev, sessionNotes: notes }));
-      setIsSavingNotes(false);
-    }, 800);
+    await updateSession({ sessionNotes: notes });
+    setIsSavingNotes(false);
   };
 
-  const handleBlurRemedies = () => {
-    if (remedies === session.remedies) return;
+  const handleBlurRemedies = async () => {
+    if (!session || remedies === (session.remedies || '')) return;
     setIsSavingRemedies(true);
-    setTimeout(() => {
-      setSession((prev) => ({ ...prev, remedies }));
-      setIsSavingRemedies(false);
-    }, 800);
+    await updateSession({ remedies: remedies });
+    setIsSavingRemedies(false);
   };
 
-  const handleFollowUpChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFollowUpChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setFollowUp(val);
     setIsSavingFollowUp(true);
-    setTimeout(() => {
-      setSession((prev) => ({ ...prev, followUpDate: val ? new Date(val).toISOString() : null }));
-      setIsSavingFollowUp(false);
-    }, 800);
+    await updateSession({ followUpDate: val ? new Date(val).toISOString() : null });
+    setIsSavingFollowUp(false);
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-24 text-[14px] text-[--text-secondary] font-mono">
+        <Loader2 className="w-5 h-5 animate-spin mr-2 text-[--accent-primary]" /> Loading session details...
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="flex flex-col items-center justify-center p-24 text-center">
+        <h3 className="text-[16px] font-semibold text-[--text-primary]">Session Not Found</h3>
+        <p className="text-[14px] text-[--text-secondary] mt-1 mb-6">The requested session record does not exist.</p>
+        <Link href="/consultations" className="bg-[--accent-primary] text-white px-4 py-2 text-[13px] font-medium rounded-[--radius-sm]">
+          Back to Consultations
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col relative min-h-full">
@@ -124,7 +159,7 @@ export default function ConsultationDetail({ params }: { params: { id: string } 
                 Unknown Client
               </span>
             )}
-            <span className="text-[12px] text-[--text-secondary] mt-0.5">
+            <span className="text-[12px] text-[--text-secondary] mt-0.5 font-mono">
               Phone: {session.client?.phone} • Zodiac:{' '}
               {session.client?.zodiacSign || '—'}
             </span>
@@ -187,11 +222,11 @@ export default function ConsultationDetail({ params }: { params: { id: string } 
             <span className="font-mono text-[--text-primary]">
               {formatCurrency(session.amount)}{' '}
               {session.paid ? (
-                <span className="text-[10px] text-[#4CAF7D] bg-[rgba(76,175,125,0.12)] px-1 rounded-[4px] ml-1">
+                <span className="text-[10px] text-[#4CAF7D] bg-[rgba(76,175,125,0.12)] px-1.5 py-0.5 rounded-[4px] ml-1.5">
                   Paid
                 </span>
               ) : (
-                <span className="text-[10px] text-[#E05555] bg-[rgba(224,85,85,0.12)] px-1 rounded-[4px] ml-1">
+                <span className="text-[10px] text-[#E05555] bg-[rgba(224,85,85,0.12)] px-1.5 py-0.5 rounded-[4px] ml-1.5">
                   Unpaid
                 </span>
               )}
@@ -215,7 +250,7 @@ export default function ConsultationDetail({ params }: { params: { id: string } 
                 </span>
               ) : session.sessionNotes ? (
                 <span className="text-[10px] text-[#4CAF7D] font-mono flex items-center gap-0.5">
-                  <Check className="w-3 h-3" /> Saved on blur
+                  <Check className="w-3 h-3" /> Saved to DB
                 </span>
               ) : null}
             </div>
@@ -243,7 +278,7 @@ export default function ConsultationDetail({ params }: { params: { id: string } 
                 </span>
               ) : session.remedies ? (
                 <span className="text-[10px] text-[#4CAF7D] font-mono flex items-center gap-0.5">
-                  <Check className="w-3 h-3" /> Saved on blur
+                  <Check className="w-3 h-3" /> Saved to DB
                 </span>
               ) : null}
             </div>
