@@ -29,16 +29,16 @@ export default function Sidebar() {
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
             {/* Hexagon outline */}
             <polygon points="10,1 18.66,5.5 18.66,14.5 10,19 1.34,14.5 1.34,5.5"
-              stroke="#8B6FF5" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+              stroke="#8B6FF5" strokeWidth="1.2" fill="none" strokeLinejoin="round"/>
             {/* Center circle */}
             <circle cx="10" cy="10" r="2" fill="#8B6FF5"/>
             {/* 6 spokes from center to vertices */}
-            <line x1="10" y1="10" x2="10" y2="1" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
-            <line x1="10" y1="10" x2="18.66" y2="5.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
-            <line x1="10" y1="10" x2="18.66" y2="14.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
-            <line x1="10" y1="10" x2="10" y2="19" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
-            <line x1="10" y1="10" x2="1.34" y2="14.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
-            <line x1="10" y1="10" x2="1.34" y2="5.5" stroke="#8B6FF5" stroke-width="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="10" y2="1" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="18.66" y2="5.5" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="18.66" y2="14.5" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="10" y2="19" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="1.34" y2="14.5" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
+            <line x1="10" y1="10" x2="1.34" y2="5.5" stroke="#8B6FF5" strokeWidth="0.8" opacity="0.6"/>
           </svg>
           <span className="text-[15px] font-semibold tracking-tight text-[--text-primary]">
             AstroDesk
