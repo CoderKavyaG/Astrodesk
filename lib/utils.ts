@@ -37,3 +37,9 @@ export function formatCurrency(amount: number | null | undefined): string {
     maximumFractionDigits: 0,
   }).format(amount);
 }
+
+export function getAstrologerColor(name: string): string {
+  const colors = ['#8B6FF5', '#4CAF7D', '#D4A853'];
+  const index = name.charCodeAt(0) % 3;
+  return colors[index];
+}
