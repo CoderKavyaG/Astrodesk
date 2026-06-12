@@ -17,6 +17,18 @@ export interface Client {
   };
 }
 
+export interface Astrologer {
+  id: string;
+  name: string;
+  specialization: string;
+  experience: number;
+  phone: string | null;
+  email: string | null;
+  bio: string | null;
+  isActive: boolean;
+  joinedAt: Date | string;
+}
+
 export interface Consultation {
   id: string;
   clientId: string;
@@ -27,6 +39,8 @@ export interface Consultation {
     phone: string;
     zodiacSign: string | null;
   };
+  astrologerId: string | null;
+  astrologer?: Astrologer | null;
   type: string;
   status: string; // 'scheduled' | 'completed' | 'cancelled'
   scheduledAt: Date | string;

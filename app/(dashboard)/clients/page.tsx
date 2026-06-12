@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Search, Plus, UserX, Loader2 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import AstrologerAvatar from '@/components/ui/AstrologerAvatar';
 import { Client } from '@/types';
-import { ZODIAC_SIGNS } from '@/lib/constants';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatCurrency } from '@/lib/utils';
 
 export default function ClientList() {
   const router = useRouter();
@@ -41,19 +41,12 @@ export default function ClientList() {
       .toUpperCase();
   };
 
-  const getZodiacSymbol = (signName: string | null) => {
-    if (!signName) return '';
-    const match = ZODIAC_SIGNS.find((z) => z.name.toLowerCase() === signName.toLowerCase());
-    return match ? `${match.symbol} ${match.name}` : signName;
-  };
-
   // Filter logic
   const filteredClients = clients.filter((client) => {
     const query = searchQuery.toLowerCase();
     const nameMatch = client.name.toLowerCase().includes(query);
     const phoneMatch = client.phone.toLowerCase().includes(query);
-    const zodiacMatch = client.zodiacSign?.toLowerCase().includes(query) || false;
-    return nameMatch || phoneMatch || zodiacMatch;
+    return nameMatch || phoneMatch;
   });
 
   const handleAddClient = () => {
@@ -91,7 +84,7 @@ export default function ClientList() {
         </span>
         <input
           type="text"
-          placeholder="Search by name, phone, or zodiac sign..."
+          placeholder="Search by name or phone..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full bg-[--bg-overlay] border border-[--border-default] rounded-[--radius-sm] text-[14px] h-9 pl-9 pr-4 text-[--text-primary] placeholder-[--text-muted] focus:outline-none focus:border-[--accent-primary] focus:ring-2 focus:ring-[--accent-glow] transition-all"
@@ -122,9 +115,10 @@ export default function ClientList() {
               <thead>
                 <tr className="border-b border-[--border-subtle] h-10 text-[11px] font-medium uppercase tracking-[0.08em] text-[--text-secondary] px-6 select-none bg-[--bg-surface]">
                   <th className="pl-6 font-medium">Name</th>
-                  <th className="font-medium">Zodiac Sign</th>
                   <th className="font-medium">Phone</th>
                   <th className="font-medium text-center">Consultations</th>
+                  <th className="font-medium text-right">Lifetime Value</th>
+                  <th className="font-medium">Assigned Astrologer</th>
                   <th className="font-medium">Last Seen</th>
                   <th className="font-medium">Tags</th>
                   <th className="pr-6 text-right font-medium">Actions</th>
@@ -134,6 +128,38 @@ export default function ClientList() {
                 {filteredClients.map((client) => {
                   const initials = getInitials(client.name);
                   const tags = parseTags(client.tags);
+
+                  // Calculate Lifetime Value
+                  const ltv = client.consultations
+                    ? client.consultations
+                        .filter((c) => c.paid)
+                        .reduce((sum, c) => sum + (c.amount || 0), 0)
+                    : 0;
+
+                  // Find Assigned Astrologer (one with most consultations)
+                  let assignedAstroName: string | null = null;
+                  if (client.consultations && client.consultations.length > 0) {
+                    const counts: Record<string, { count: number; name: string }> = {};
+                    client.consultations.forEach((c) => {
+                      if (c.astrologer) {
+                        const id = c.astrologer.id;
+                        if (!counts[id]) {
+                          counts[id] = { count: 0, name: c.astrologer.name };
+                        }
+                        counts[id].count += 1;
+                      }
+                    });
+                    
+                    let maxCount = 0;
+                    Object.values(counts).forEach((val) => {
+                      if (val.count > maxCount) {
+                        maxCount = val.count;
+                        assignedAstroName = val.name;
+                      }
+                    });
+                  }
+
+                  const firstAstroName = assignedAstroName ? assignedAstroName.split(' ')[0] : '';
 
                   return (
                     <tr
@@ -155,11 +181,6 @@ export default function ClientList() {
                         </div>
                       </td>
 
-                      {/* Zodiac Sign */}
-                      <td className="text-[--text-secondary]">
-                        {getZodiacSymbol(client.zodiacSign)}
-                      </td>
-
                       {/* Phone */}
                       <td className="text-[--text-secondary] font-mono">
                         {client.phone}
@@ -168,6 +189,23 @@ export default function ClientList() {
                       {/* Total Consultations */}
                       <td className="text-center font-mono text-[--text-primary]">
                         {client._count?.consultations || 0}
+                      </td>
+
+                      {/* Lifetime Value */}
+                      <td className="text-right font-mono text-[--text-primary]">
+                        {formatCurrency(ltv)}
+                      </td>
+
+                      {/* Assigned Astrologer */}
+                      <td>
+                        {assignedAstroName ? (
+                          <div className="flex items-center gap-2">
+                            <AstrologerAvatar name={assignedAstroName} size={20} />
+                            <span className="text-[--text-primary] font-medium">{firstAstroName}</span>
+                          </div>
+                        ) : (
+                          <span className="text-[--text-muted] font-mono">—</span>
+                        )}
                       </td>
 
                       {/* Last Seen */}

@@ -20,6 +20,19 @@ export async function GET(request: NextRequest) {
         _count: {
           select: { consultations: true },
         },
+        consultations: {
+          select: {
+            amount: true,
+            paid: true,
+            status: true,
+            astrologer: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
